@@ -16,9 +16,18 @@ class JobRepository:
     def __init__(self, db: Session) -> None:
         self._db = db
 
-    def create(self, *, title: str, video_source: str, description: str | None, status: str) -> Job:
+    def create(
+        self,
+        *,
+        title: str,
+        video_source: str,
+        description: str | None,
+        status: str,
+        owner_id: int | None = None,
+    ) -> Job:
         """Persist and return a new Job record."""
         job = Job(
+            owner_id=owner_id,
             title=title,
             video_source=video_source,
             description=description,
@@ -39,10 +48,16 @@ class JobRepository:
         limit: int,
         offset: int,
         status: str | None = None,
+        owner_id: int | None = None,
         sort: Literal["asc", "desc"] = "desc",
     ) -> tuple[int, list[Job]]:
-        """Return (total_count, page_items) with optional status filtering and sorting."""
-        filters = [Job.status == status] if status is not None else []
+        """Return (total_count, page_items) with optional status/owner filtering and sorting."""
+        filters = []
+        if status is not None:
+            filters.append(Job.status == status)
+        if owner_id is not None:
+            filters.append(Job.owner_id == owner_id)
+
         total = self._db.scalar(select(func.count(Job.id)).where(*filters)) or 0
 
         order_col = Job.created_at.desc() if sort == "desc" else Job.created_at.asc()

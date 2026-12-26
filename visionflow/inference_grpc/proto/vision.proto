@@ -1,0 +1,30 @@
+syntax = "proto3";
+
+package visionflow.inference;
+
+service VisionInference {
+  // Run object detection on a single JPEG frame and return traffic/crowd detections.
+  rpc DetectFrame (FrameRequest) returns (FrameResponse);
+}
+
+message FrameRequest {
+  string job_id = 1;
+  int32 frame_number = 2;
+  bytes image_bytes = 3;
+}
+
+message DetectionBox {
+  string label = 1;
+  float confidence = 2;
+  float bbox_x = 3;
+  float bbox_y = 4;
+  float bbox_w = 5;
+  float bbox_h = 6;
+}
+
+message FrameResponse {
+  string job_id = 1;
+  int32 frame_number = 2;
+  repeated DetectionBox detections = 3;
+  string model_name = 4;
+}

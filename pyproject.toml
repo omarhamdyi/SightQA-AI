@@ -9,9 +9,16 @@ authors = [
 requires-python = ">=3.14"
 dependencies = [
     "alembic>=1.20.1",
+    "bcrypt>=5.1.0",
     "fastapi>=0.168.1",
+    "grpcio>=1.86.1",
+    "grpcio-tools>=1.86.1",
+    "numpy>=2.5.5",
+    "pillow>=13.0.0",
     "psycopg[binary]>=3.3.10",
     "pydantic-settings>=2.16.4",
+    "pydantic[email]>=2.14.4",
+    "pyjwt>=2.15.1",
     "python-multipart>=0.0.37",
     "sqlalchemy>=2.1.10",
     "uvicorn>=0.57.0",

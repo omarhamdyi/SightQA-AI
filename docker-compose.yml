@@ -7,7 +7,7 @@ services:
       POSTGRES_PASSWORD: visionflow
       POSTGRES_DB: visionflow
     ports:
-      - "${POSTGRES_PORT:-5433}:5432"
+      - "5439:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -15,6 +15,47 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: visionflow-api
+    environment:
+      DATABASE_URL: postgresql+psycopg://visionflow:visionflow@postgres:5432/visionflow
+      INFERENCE_GRPC_TARGET: inference-grpc:50051
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-visionflow-local-dev-secret-change-me}
+      LOG_LEVEL: INFO
+    volumes:
+      - ./uploads:/app/uploads
+      - ./storage:/app/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+    expose:
+      - "8000"
+
+  inference-grpc:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: visionflow-inference-grpc
+    command: ["python", "-m", "visionflow.inference_grpc.server"]
+    environment:
+      GRPC_PORT: "50051"
+      LOG_LEVEL: INFO
+    expose:
+      - "50051"
+
+  nginx:
+    image: nginx:alpine
+    container_name: visionflow-nginx
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - api
 
 volumes:
   postgres_data:
