@@ -16,3 +16,9 @@ storage/
 uploads/
 .coverage
 .pytest_cache/
+
+# Raw/demo videos and downloaded model weights
+raw_videos/
+samples/demo_videos/
+samples/*.mp4
+*.pt
