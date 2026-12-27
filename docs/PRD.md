@@ -1,7 +1,7 @@
 # Product Requirements Document (PRD): VisionFlow — Kitchen Hygiene & Food Safety QA
 
-**Version:** `v1.0` (Phase 0 Discovery)
-**Status:** Provisional — Hygiene classes & confidence thresholds pending Phase 1 AI Feasibility Spike
+**Version:** `v1.1` (Phase 1 AI Spike Locked)
+**Status:** Locked — Verified by Phase 1 AI Feasibility Spike
 **Target:** Production-ready v1 MVP & Real-Restaurant Pilot
 
 ---
@@ -56,13 +56,13 @@ Restaurants, cloud kitchens, and food manufacturing facilities rely on CCTV came
 
 ---
 
-## 4. v1 Supported Hygiene Criteria (Provisional)
+## 4. v1 Supported Hygiene Criteria (Locked via AI Spike)
 
-> **Note:** Exact class labels, model weights, and confidence thresholds will be locked and updated to `v1.1` immediately after the **Phase 1 AI Feasibility Spike**.
+Verified in [AI_FEASIBILITY_SPIKE.md](file:///Users/omarhamdyi.ai/3i/vision-flow/docs/AI_FEASIBILITY_SPIKE.md) using **`KhawlaQuraan/hairnet-gloves-yolov8-v5`** (`best.pt`, `83.65 MB`, `~601 ms` CPU mean latency, default `conf >= 0.45`):
 
-- **Gloves Compliance:** Detect missing gloves (`no_gloves`) when active on a kitchen.
-- **Headwear / Hairnet Compliance:** Detect missing hairnet/cap (`no_hairnet`) when active on a kitchen.
-- **Mask Compliance (if supported by selected weights):** Detect missing face mask (`no_mask`) when active on a kitchen.
+- **Gloves Compliance (`no_gloves`):** Maps from model class **`Bare Hand`** (Severity: `high`). Compliant **`Glove`** detections are annotated for QA context.
+- **Headwear / Hairnet Compliance (`no_hairnet`):** Maps from model class **`Bare Hair`** (Severity: `medium`). Compliant **`Hairnet`** detections are annotated for QA context.
+- *(Note: Face mask detection was dropped from v1 after the spike showed construction/industrial PPE models do not generalize to kitchen scenes; mask/dropped-food rules move to v2 custom fine-tuning.)*
 
 ---
 
@@ -97,4 +97,4 @@ Restaurants, cloud kitchens, and food manufacturing facilities rely on CCTV came
 | Version | Date | Milestone | Summary of Changes |
 | :--- | :--- | :--- | :--- |
 | `v1.0` | 2026-12-27 | Phase 0 Discovery | Initial PRD capturing Kitchen Hygiene QA problem, personas, 5 core flows, v1 scope/non-goals, and Shadow Mode pilot plan. |
-| `v1.1` | *Pending* | Phase 1 AI Spike | Lock exact pre-trained YOLO-Hygiene weights, verified class names, CPU latency, and default confidence thresholds. |
+| `v1.1` | 2026-12-27 | Phase 1 AI Spike | Locked `KhawlaQuraan/hairnet-gloves-yolov8-v5` (`Bare Hand` → `no_gloves`, `Bare Hair` → `no_hairnet`), `conf >= 0.45`, `~601 ms` CPU latency; dropped `no_mask` to v2. |
