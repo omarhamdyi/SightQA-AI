@@ -1,19 +1,19 @@
-# System & Architecture Design — VisionFlow Kitchen Hygiene QA
+# System & Architecture Design — SightQA Kitchen Hygiene QA
 
-**Version:** `v1.0` (Phase 2 Design)
-**Interactive FigJam Board:** [VisionFlow — Kitchen Hygiene System Design](https://www.figma.com/board/pHkIPraCpG0vgt9v4cmboK)
+**Version:** `v1.1` (Phase 2 Design — Post-Review)
+**Interactive FigJam Board:** [SightQA — Kitchen Hygiene System Design](https://www.figma.com/board/pHkIPraCpG0vgt9v4cmboK)
 **Related Docs:** [PRD (v1.1)](file:///Users/omarhamdyi.ai/3i/vision-flow/docs/PRD.md) | [AI Feasibility Spike](file:///Users/omarhamdyi.ai/3i/vision-flow/docs/AI_FEASIBILITY_SPIKE.md)
 
 ---
 
 ## 1. System Architecture
 
-VisionFlow decouples ingestion, scheduling, AI inference, and human review into independently scalable services:
+SightQA decouples ingestion, scheduling, AI inference, and human review into independently scalable services:
 
 ```mermaid
 flowchart LR
     subgraph client ["Clients"]
-        webApp["QA & Manager Dashboard"]
+        webApp["Web Dashboard (Admin / QA / Manager)"]
     end
     subgraph gateway ["Edge Gateway"]
         nginxProxy["Nginx Reverse Proxy"]
@@ -27,7 +27,7 @@ flowchart LR
     subgraph datastore ["Data Stores"]
         postgresDb["PostgreSQL 16"]
         redisStore["Redis Cache & Locks"]
-        snapshotStorage["Evidence Snapshots"]
+        mediaStorage["Object Storage (Clips & Snapshots)"]
     end
     subgraph async ["Message Broker"]
         rabbitMq["RabbitMQ Queue"]
@@ -41,15 +41,16 @@ flowchart LR
     nginxProxy -->|"Routes /api"| apiService
     apiService -->|"Reads & Writes"| postgresDb
     apiService -->|"Cache & Rate Limit"| redisStore
-    apiService -->|"Serves Snapshots"| snapshotStorage
-    apiService -.->|"Publishes Jobs"| rabbitMq
+    apiService -->|"Uploads Clips & Serves Snapshots"| mediaStorage
+    apiService -.->|"Publishes Jobs & Alerts"| rabbitMq
     rabbitMq -.->|"Consumes Jobs"| workerService
+    rabbitMq -.->|"Consumes Alerts"| notifyService
     workerService -.->|"RTSP: Pull Frames"| rtspCameras
     workerService <-->|"gRPC DetectFrame"| grpcInference
     workerService -->|"Cooldown Locks"| redisStore
     workerService -->|"Writes Violations"| postgresDb
-    workerService -->|"Saves Snapshots"| snapshotStorage
-    apiService -->|"Dispatches Escalation"| notifyService
+    workerService -->|"Reads Clips & Saves Snapshots"| mediaStorage
+    notifyService -->|"Reads Snapshots"| mediaStorage
     notifyService -.->|"Telegram/Webhook: Alert"| alertChannels
 ```
 
@@ -58,13 +59,20 @@ flowchart LR
 | Service | Role | Port / Exposure |
 | :--- | :--- | :--- |
 | **`nginx`** | Reverse proxy, static/dashboard serving, request buffering | `:8080` (public edge) |
-| **`api`** (`FastAPI`) | REST API, JWT + RBAC, camera/violation/job CRUD, rate limiting, snapshot serving, notification trigger | `:8000` (internal) |
-| **`worker`** | Consumes RabbitMQ clip jobs + runs continuous RTSP frame sampling loop for active cameras; applies Rule Engine & Redis cooldowns | Internal |
+| **`api`** (`FastAPI`) | REST API, JWT + RBAC, camera/violation/job CRUD, rate limiting, clip upload & snapshot serving, enqueues clip jobs & alert events to RabbitMQ | `:8000` (internal) |
+| **`worker`** | Consumes RabbitMQ clip jobs (`prefetch_count=1` concurrency limit to protect live RTSP monitoring; splits into `live-worker` and `clip-worker` in v2) + runs continuous RTSP frame sampling loop for active cameras; applies Rule Engine & Redis cooldowns | Internal |
+| **`notifier`** (`Notification Dispatcher`) | Consumes `notifications` queue from RabbitMQ, reads snapshots from Object Storage, delivers Telegram/Webhook alerts with retries & DLQ | Internal |
 | **`inference-grpc`** | Runs local pre-trained `KhawlaQuraan/hairnet-gloves-yolov8-v5` (`best.pt`) over gRPC (`DetectFrame`) | `:50051` (internal) |
 | **`postgres`** (`16-alpine`) | System of record for `users`, `cameras`, `violations`, `jobs` | `:5432` (host `5439`) |
 | **`redis`** (`7-alpine`) | Cooldown locks (`SET NX EX`), API rate limiting, dashboard query cache-aside | `:6379` (internal) |
-| **`rabbitmq`** (`3-management`) | Durable job queue for recorded `.mp4` clip analysis with manual ACKs | `:5672` / `:15672` |
+| **`rabbitmq`** (`3-management`) | Durable queues for `video_jobs` (recorded `.mp4` clip analysis) and `notifications` (async Telegram/Webhook escalation alerts) with manual ACKs and DLQ | `:5672` / `:15672` |
 | **`mediamtx`** | Local RTSP stream simulator for reproducible live-kitchen demos without physical CCTV | `:8554` (RTSP) |
+
+### Object Storage (`uploads/` vs `snapshots/`)
+
+- **`uploads/` (Raw `.mp4` Clips):** Written by `FastAPI`, read by `Worker`. Temporary storage with lifecycle expiration (e.g., 24h–7d in production).
+- **`snapshots/` (Annotated `.jpg` Evidence):** Written by `Worker`, read by `FastAPI` and `Notification Dispatcher`. Long-term audit retention.
+- **v1 vs v2 Scaling:** v1 uses shared Docker volumes (`./uploads`, `./storage`) on a single host; v2 horizontal scaling swaps to S3 / MinIO with pre-signed URLs.
 
 ---
 
@@ -77,9 +85,12 @@ sequenceDiagram
     participant VisionWorker
     participant gRPCYOLO
     participant Redis
+    participant ObjectStorage
     participant Postgres
     participant QAReviewer
     participant FastAPI
+    participant RabbitMQ
+    participant Notifier
     participant BranchManager
 
     VisionWorker->>RTSPCamera: Sample frame every 2s
@@ -88,13 +99,19 @@ sequenceDiagram
     gRPCYOLO-->>VisionWorker: Bare Hand conf 0.71
     VisionWorker->>Redis: SET cooldown lock NX EX 120
     Redis-->>VisionWorker: Lock acquired
+    VisionWorker->>ObjectStorage: Save annotated snapshot
     VisionWorker->>Postgres: INSERT violation pending_review
     QAReviewer->>FastAPI: GET /api/v1/violations?status=pending_review
     FastAPI-->>QAReviewer: Violation card + snapshot URL
     QAReviewer->>FastAPI: POST /api/v1/violations/id/confirm
     FastAPI->>Postgres: UPDATE status confirmed + staffNote
-    FastAPI-)BranchManager: Send Webhook/Telegram alert + snapshot
+    FastAPI->>Redis: Invalidate violations cache
+    FastAPI-)RabbitMQ: Publish alert event
+    RabbitMQ-)Notifier: Consume alert event
+    Notifier->>ObjectStorage: Read snapshot
+    Notifier-)BranchManager: Send alert + snapshot
     BranchManager->>FastAPI: POST /api/v1/violations/id/action
+    FastAPI->>Postgres: UPDATE status action_logged + managerAction
 ```
 
 ---
@@ -122,7 +139,7 @@ erDiagram
         string name
         string branchName
         string rtspUrl "Masked in responses"
-        json rulesEnabled "no_gloves, no_hairnet"
+        json rulesEnabled "no_gloves (v1)"
         bool isActive
         bool shadowMode
         datetime createdAt
@@ -131,12 +148,12 @@ erDiagram
         int id PK
         int cameraId FK
         int jobId FK "Nullable for live RTSP"
-        string ruleType "no_gloves | no_hairnet"
-        string label "Bare Hand | Bare Hair"
+        string ruleType "no_gloves"
+        string label "Bare Hand"
         float confidence
         string severity "high | medium"
         string snapshotPath
-        string status "pending_review | confirmed | dismissed"
+        string status "pending_review | confirmed | dismissed | action_logged"
         int reviewedBy FK
         string staffNote
         string managerAction "none | verbal_warning | written_warning | penalty"
@@ -173,15 +190,15 @@ stateDiagram-v2
   - `POST /register`, `POST /login` (rate-limited), `GET /me`.
   - Roles: `admin`, `qa_reviewer`, `branch_manager`.
 - **Kitchens / Cameras (`/api/v1/cameras`):**
-  - `POST /api/v1/cameras` (`admin`) — register kitchen, masked `rtsp_url`, `rules_enabled` (`["no_gloves", "no_hairnet"]`), `shadow_mode`.
+  - `POST /api/v1/cameras` (`admin`) — register kitchen, masked `rtsp_url`, `rules_enabled` (`["no_gloves"]` in v1), `shadow_mode`.
   - `GET /api/v1/cameras` — list kitchens with masked RTSP credentials.
   - `PATCH /api/v1/cameras/{id}` (`admin`) — toggle `is_active`, `shadow_mode`, or active rules.
 - **Violations Inbox & Audit (`/api/v1/violations`):**
   - `GET /api/v1/violations` — filter by `status`, `camera_id`, `rule_type`, `severity` (cached in Redis, invalidated on writes).
   - `GET /api/v1/violations/{id}/snapshot` — serve annotated evidence image.
-  - `POST /api/v1/violations/{id}/confirm` (`qa_reviewer`, `admin`) — confirm violation + optional `staff_note`, trigger Webhook/Telegram alert unless camera is in `shadow_mode`.
+  - `POST /api/v1/violations/{id}/confirm` (`qa_reviewer`, `admin`) — confirm violation + optional `staff_note`, invalidate Redis cache, and enqueue a notification event to RabbitMQ (unless camera is in `shadow_mode`).
   - `POST /api/v1/violations/{id}/dismiss` (`qa_reviewer`, `admin`) — mark false alarm.
-  - `POST /api/v1/violations/{id}/action` (`branch_manager`, `admin`) — log `verbal_warning | written_warning | penalty`.
+  - `POST /api/v1/violations/{id}/action` (`branch_manager`, `admin`) — log `verbal_warning | written_warning | penalty` and transition `status` to `action_logged`.
   - `GET /api/v1/violations/stats` & `GET /api/v1/violations/export` (`csv` / `json`).
 - **On-Demand Clip Jobs (`/api/v1/jobs`):**
   - `POST /api/v1/jobs/upload` — upload `.mp4` clip, enqueue to RabbitMQ, return `202 Accepted`.
@@ -208,3 +225,5 @@ stateDiagram-v2
 | **Alert Fatigue / Duplicate Violations** | Redis `SET cooldown:{camera_id}:{rule_type} 1 NX EX 120` deduplicates continuous violations into 1 incident per 2-minute window. |
 | **False Positives During Pilot Rollout** | Per-camera `shadow_mode=true` logs violations to Inbox for QA calibration while suppressing live manager notifications. |
 | **Secret & Credential Leakage** | RTSP URLs with `user:pass@` are masked in all API responses and logs; API fails fast on startup if `ENV=production` uses the default `JWT_SECRET_KEY`. |
+| **Telegram / Webhook Outage or Slowness** | Escalation alerts are decoupled via RabbitMQ `notifications` queue with retries + Dead Letter Queue (DLQ), so QA `Confirm` never blocks or drops alerts. |
+| **Long `.mp4` Clip Starving Live RTSP Monitoring** | Worker enforces `prefetch_count=1` / concurrency limit on `video_jobs` in v1 so live RTSP sampling retains CPU priority; v2 splits into dedicated `live-worker` and `clip-worker` services. |

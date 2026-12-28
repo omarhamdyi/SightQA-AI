@@ -1,11 +1,11 @@
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: visionflow-postgres
+    container_name: sightqa-postgres
     environment:
-      POSTGRES_USER: visionflow
-      POSTGRES_PASSWORD: visionflow
-      POSTGRES_DB: visionflow
+      POSTGRES_USER: ${POSTGRES_USER:-visionflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-visionflow}
+      POSTGRES_DB: ${POSTGRES_DB:-visionflow}
     ports:
       - "5439:5432"
     volumes:
@@ -16,30 +16,41 @@ services:
       timeout: 5s
       retries: 5
 
-  api:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    container_name: visionflow-api
-    environment:
-      DATABASE_URL: postgresql+psycopg://visionflow:visionflow@postgres:5432/visionflow
-      INFERENCE_GRPC_TARGET: inference-grpc:50051
-      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-visionflow-local-dev-secret-change-me}
-      LOG_LEVEL: INFO
-    volumes:
-      - ./uploads:/app/uploads
-      - ./storage:/app/storage
-    depends_on:
-      postgres:
-        condition: service_healthy
+  redis:
+    image: redis:7-alpine
+    container_name: sightqa-redis
     expose:
-      - "8000"
+      - "6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: sightqa-rabbitmq
+    ports:
+      - "15672:15672"
+    expose:
+      - "5672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mediamtx:
+    image: bluenviron/mediamtx:latest
+    container_name: sightqa-mediamtx
+    expose:
+      - "8554"
 
   inference-grpc:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: visionflow-inference-grpc
+    container_name: sightqa-inference-grpc
     command: ["python", "-m", "visionflow.inference_grpc.server"]
     environment:
       GRPC_PORT: "50051"
@@ -47,9 +58,80 @@ services:
     expose:
       - "50051"
 
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sightqa-api
+    environment:
+      ENV: ${ENV:-development}
+      DATABASE_URL: postgresql+psycopg://visionflow:visionflow@postgres:5432/visionflow
+      REDIS_URL: redis://redis:6379/0
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      INFERENCE_GRPC_TARGET: inference-grpc:50051
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-change-me-in-production-visionflow-secret-key}
+      LOG_LEVEL: INFO
+    volumes:
+      - ./uploads:/app/uploads
+      - ./storage:/app/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    expose:
+      - "8000"
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sightqa-worker
+    command: ["python", "-m", "visionflow.worker.vision_worker"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://visionflow:visionflow@postgres:5432/visionflow
+      REDIS_URL: redis://redis:6379/0
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      INFERENCE_GRPC_TARGET: inference-grpc:50051
+      STORAGE_DIR: /app/storage
+      UPLOADS_DIR: /app/uploads
+      LOG_LEVEL: INFO
+    volumes:
+      - ./uploads:/app/uploads
+      - ./storage:/app/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      inference-grpc:
+        condition: service_started
+
+  notifier:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sightqa-notifier
+    command: ["python", "-m", "visionflow.notifier.dispatcher"]
+    environment:
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+      LOG_LEVEL: INFO
+    volumes:
+      - ./storage:/app/storage
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
   nginx:
     image: nginx:alpine
-    container_name: visionflow-nginx
+    container_name: sightqa-nginx
     ports:
       - "8080:80"
     volumes:

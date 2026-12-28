@@ -1,4 +1,4 @@
-# Product Requirements Document (PRD): VisionFlow — Kitchen Hygiene & Food Safety QA
+# Product Requirements Document (PRD): SightQA — Kitchen Hygiene & Food Safety QA
 
 **Version:** `v1.1` (Phase 1 AI Spike Locked)
 **Status:** Locked — Verified by Phase 1 AI Feasibility Spike
@@ -14,7 +14,7 @@ Restaurants, cloud kitchens, and food manufacturing facilities rely on CCTV came
 - When a violation is spotted, the monitor manually takes a screenshot and sends it over **unstructured WhatsApp messages** to a branch/staff manager.
 - There is **no centralized audit trail**, no cooldown/deduplication, and no structured tracking of repeat violations or disciplinary actions.
 
-**VisionFlow** automates continuous kitchen CCTV monitoring using local pre-trained computer vision, surfaces only actionable violation snapshots to a Human-in-the-Loop QA reviewer, and dispatches structured alerts with evidence to branch managers.
+**SightQA** automates continuous kitchen CCTV monitoring using local pre-trained computer vision, surfaces only actionable violation snapshots to a Human-in-the-Loop QA reviewer, and dispatches structured alerts with evidence to branch managers.
 
 ---
 
@@ -51,7 +51,7 @@ Restaurants, cloud kitchens, and food manufacturing facilities rely on CCTV came
 3. Manager exports structured compliance reports (`CSV` / `JSON`).
 
 ### Flow 5 — On-Demand Clip Analysis (Secondary Pilot / Audit Flow)
-1. To evaluate VisionFlow on an existing restaurant DVR before connecting live `RTSP`, a user uploads a recorded `.mp4` clip.
+1. To evaluate SightQA on an existing restaurant DVR before connecting live `RTSP`, a user uploads a recorded `.mp4` clip.
 2. The same async pipeline + Rule Engine processes the clip and populates the Violations Inbox and audit reports.
 
 ---
@@ -61,8 +61,7 @@ Restaurants, cloud kitchens, and food manufacturing facilities rely on CCTV came
 Verified in [AI_FEASIBILITY_SPIKE.md](file:///Users/omarhamdyi.ai/3i/vision-flow/docs/AI_FEASIBILITY_SPIKE.md) using **`KhawlaQuraan/hairnet-gloves-yolov8-v5`** (`best.pt`, `83.65 MB`, `~601 ms` CPU mean latency, default `conf >= 0.45`):
 
 - **Gloves Compliance (`no_gloves`):** Maps from model class **`Bare Hand`** (Severity: `high`). Compliant **`Glove`** detections are annotated for QA context.
-- **Headwear / Hairnet Compliance (`no_hairnet`):** Maps from model class **`Bare Hair`** (Severity: `medium`). Compliant **`Hairnet`** detections are annotated for QA context.
-- *(Note: Face mask detection was dropped from v1 after the spike showed construction/industrial PPE models do not generalize to kitchen scenes; mask/dropped-food rules move to v2 custom fine-tuning.)*
+- *(Note: Headwear/hairnet (`no_hairnet`), face mask, and dropped-food rules are deferred to v2 custom fine-tuning so v1 delivers one rock-solid end-to-end gloves compliance workflow.)*
 
 ---
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 
 import bcrypt
 import jwt
@@ -44,3 +45,16 @@ def decode_access_token(token: str) -> dict[str, Any]:
         settings.jwt_secret_key,
         algorithms=[settings.jwt_algorithm],
     )
+
+
+def mask_rtsp_url(url: str) -> str:
+    """Mask user/password credentials in RTSP or HTTP URLs while preserving host/port/path."""
+    parts = urlsplit(url)
+    if parts.username is None and parts.password is None:
+        return url
+    host = parts.hostname or ""
+    if ":" in host and not host.startswith("["):
+        host = f"[{host}]"
+    port_suffix = f":{parts.port}" if parts.port is not None else ""
+    masked_netloc = f"***:***@{host}{port_suffix}"
+    return urlunsplit((parts.scheme, masked_netloc, parts.path, parts.query, parts.fragment))

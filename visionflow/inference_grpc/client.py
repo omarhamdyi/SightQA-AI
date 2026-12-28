@@ -17,7 +17,10 @@ class InferenceClient:
     def __init__(self, target: str = "localhost:50051", timeout: float = 10.0) -> None:
         self._target = target
         self._timeout = timeout
-        self._channel = grpc.insecure_channel(target)
+        self._channel = grpc.insecure_channel(
+            target,
+            options=[("grpc.enable_http_proxy", 0)],
+        )
         self._stub = vision_pb2_grpc.VisionInferenceStub(self._channel)
 
     def __enter__(self) -> Self:

@@ -1,33 +1,40 @@
-"""FastAPI application entrypoint for VisionFlow."""
+"""FastAPI application entrypoint for SightQA."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.responses import FileResponse
+from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 from visionflow.api.routers.auth import router as auth_router
+from visionflow.api.routers.cameras import router as cameras_router
 from visionflow.api.routers.jobs import router as jobs_router
+from visionflow.api.routers.violations import router as violations_router
 from visionflow.core.logging import setup_logging
+from visionflow.db.session import get_db
 
 setup_logging()
 
 WEB_INDEX_PATH = Path(__file__).resolve().parent.parent / "web" / "index.html"
 
 app = FastAPI(
-    title="VisionFlow API",
-    description="Smart Traffic & Crowd Video Analysis Backend",
-    version="0.1.0",
+    title="SightQA — Kitchen Hygiene QA API",
+    description="Automated Kitchen CCTV Hygiene Compliance & QA Escalation Backend",
+    version="0.2.0",
 )
 
 app.include_router(auth_router)
+app.include_router(cameras_router)
+app.include_router(violations_router)
 app.include_router(jobs_router)
 
 
 @app.get("/", include_in_schema=False)
 def serve_dashboard() -> FileResponse:
-    """Serve the VisionFlow web dashboard."""
+    """Serve the SightQA web dashboard."""
     return FileResponse(WEB_INDEX_PATH)
 
 
@@ -35,3 +42,22 @@ def serve_dashboard() -> FileResponse:
 def health_check() -> dict[str, str]:
     """Verify that the API service is running."""
     return {"status": "ok"}
+
+
+@app.get("/health/live", tags=["Health"])
+def liveness_check() -> dict[str, str]:
+    """Liveness probe confirming the API process is alive."""
+    return {"status": "alive"}
+
+
+@app.get("/health/ready", tags=["Health"])
+def readiness_check(db: Session = Depends(get_db)) -> dict[str, object]:
+    """Readiness probe verifying database connectivity."""
+    try:
+        db.execute(text("SELECT 1"))
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Database unavailable: {exc}",
+        ) from exc
+    return {"status": "ready", "checks": {"database": "ok"}}

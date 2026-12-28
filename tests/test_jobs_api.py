@@ -15,7 +15,7 @@ def test_health_and_dashboard(client: TestClient) -> None:
 
     ui_res = client.get("/")
     assert ui_res.status_code == 200
-    assert "VisionFlow" in ui_res.text
+    assert "SightQA" in ui_res.text
 
 
 def test_create_get_update_delete_job(client: TestClient) -> None:
