@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     storage_dir: str = "storage"
     uploads_dir: str = "uploads"
     cooldown_seconds: int = 120
-    gloves_confidence_threshold: float = 0.45
+    gloves_confidence_threshold: float = 0.25
     telegram_bot_token: str = ""
     telegram_chat_id: str = ""
     alert_webhook_url: str = ""

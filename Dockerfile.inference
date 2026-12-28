@@ -1,0 +1,26 @@
+FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim
+
+WORKDIR /app
+ENV PYTHONUNBUFFERED=1
+
+RUN uv pip install --system --no-cache \
+    --extra-index-url https://download.pytorch.org/whl/cpu \
+    "torch==2.6.0" "torchvision==0.21.0" \
+    "grpcio>=1.68.0" \
+    "protobuf>=5.28.0" \
+    "pillow>=11.0.0" \
+    "numpy>=1.26.0" \
+    "pydantic>=2.9.0" \
+    "pydantic-settings>=2.6.0" \
+    "opencv-python-headless>=4.10.0" \
+    "openai-clip>=1.0.1" \
+    "ultralytics>=8.3.0" && \
+    uv pip uninstall --system opencv-python || true
+
+RUN uv pip install --system --no-cache --force-reinstall "opencv-python-headless>=4.10.0"
+
+COPY sightqa ./sightqa
+
+EXPOSE 50051
+
+CMD ["python", "-m", "sightqa.inference_grpc.server"]
