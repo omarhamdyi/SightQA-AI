@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
+from sightqa.api.deps import get_event_publisher, get_redis_store
 from sightqa.api.routers.auth import get_current_user, require_roles
 from sightqa.api.violation_schemas import (
     ViolationActionRequest,
@@ -21,15 +22,21 @@ from sightqa.api.violation_schemas import (
 )
 from sightqa.db.models import User
 from sightqa.db.session import get_db
+from sightqa.infra.rabbitmq import EventPublisher
+from sightqa.infra.redis_client import InMemoryRedisStore, RedisStore
 from sightqa.repositories.violation_repository import ViolationRepository
 from sightqa.services.violation_service import ViolationService
 
 router = APIRouter(prefix="/api/v1/violations", tags=["Violations"])
 
 
-def get_violation_service(db: Session = Depends(get_db)) -> ViolationService:
-    """Dependency factory returning a ViolationService."""
-    return ViolationService(ViolationRepository(db))
+def get_violation_service(
+    db: Session = Depends(get_db),
+    publisher: EventPublisher = Depends(get_event_publisher),
+    cache: RedisStore | InMemoryRedisStore = Depends(get_redis_store),
+) -> ViolationService:
+    """Dependency factory returning a ViolationService wired with Redis and RabbitMQ."""
+    return ViolationService(ViolationRepository(db), publisher=publisher, cache=cache)
 
 
 @router.get("", response_model=list[ViolationResponse])
@@ -42,8 +49,14 @@ def list_violations(
     offset: int = Query(default=0, ge=0),
     _: User = Depends(get_current_user),
     service: ViolationService = Depends(get_violation_service),
+    cache: RedisStore | InMemoryRedisStore = Depends(get_redis_store),
 ) -> list[ViolationResponse]:
-    """List violations with optional status, camera, rule_type, and severity filters."""
+    """List violations with Redis cache-aside (30s TTL) and optional filters."""
+    cache_key = f"violations:list:{status_filter}:{camera_id}:{rule_type}:{severity}:{limit}:{offset}"
+    cached = cache.get_json(cache_key)
+    if cached is not None:
+        return [ViolationResponse(**row) for row in cached]
+
     items = service.list_violations(
         status_filter=status_filter,
         camera_id=camera_id,
@@ -52,7 +65,9 @@ def list_violations(
         limit=limit,
         offset=offset,
     )
-    return [ViolationResponse.model_validate(item) for item in items]
+    serialized = [ViolationResponse.model_validate(item).model_dump(mode="json") for item in items]
+    cache.set_json(cache_key, serialized, ttl_seconds=30)
+    return [ViolationResponse(**row) for row in serialized]
 
 
 @router.get("/stats", response_model=ViolationStatsResponse)

@@ -6,14 +6,16 @@ import logging
 from collections.abc import Callable
 
 import jwt
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from sightqa.api.auth_schemas import TokenResponse, UserLogin, UserRegister, UserResponse
+from sightqa.api.deps import get_redis_store
 from sightqa.core.security import create_access_token, decode_access_token, hash_password, verify_password
 from sightqa.db.models import User
 from sightqa.db.session import get_db
+from sightqa.infra.redis_client import InMemoryRedisStore, RedisStore
 from sightqa.repositories.user_repository import UserRepository
 
 logger = logging.getLogger("auth")
@@ -98,10 +100,23 @@ def register(
 
 @router.post("/login", response_model=TokenResponse)
 def login(
+    request: Request,
     payload: UserLogin,
     repo: UserRepository = Depends(get_user_repository),
+    redis_store: RedisStore | InMemoryRedisStore = Depends(get_redis_store),
 ) -> TokenResponse:
-    """Authenticate an existing user and return a signed JWT access token."""
+    """Authenticate an existing user (rate-limited via Redis) and return a JWT token."""
+    client_ip = (
+        request.headers.get("x-real-ip")
+        or (request.client.host if request.client else None)
+        or "unknown"
+    )
+    if not redis_store.check_rate_limit(f"ratelimit:login:{client_ip}", limit=10, window_seconds=60):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many login attempts. Please try again later.",
+        )
+
     user = repo.get_by_email(str(payload.email))
     if user is None or not verify_password(payload.password, user.hashed_password):
         logger.warning("Failed login attempt for email=%s", payload.email)

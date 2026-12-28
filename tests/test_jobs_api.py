@@ -79,7 +79,7 @@ def test_upload_video_endpoint(client: TestClient) -> None:
         data={"title": "Uploaded Street Clip", "description": "Test upload"},
         files={"file": ("street.mp4", fake_mp4, "video/mp4")},
     )
-    assert res.status_code == 201
+    assert res.status_code == 202
     job = res.json()
     assert job["title"] == "Uploaded Street Clip"
     assert job["video_source"].endswith("_street.mp4")

@@ -6,11 +6,12 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Literal
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from sightqa.api.deps import get_event_publisher
 from sightqa.api.routers.auth import get_current_user
 from sightqa.api.schemas import (
     JobCreate,
@@ -21,8 +22,9 @@ from sightqa.api.schemas import (
 )
 from sightqa.db.models import Detection, User
 from sightqa.db.session import get_db
+from sightqa.infra.rabbitmq import EventPublisher
 from sightqa.pipeline.postprocessor import VEHICLE_LABELS
-from sightqa.pipeline.runner import DEFAULT_STORAGE_DIR, run_job_pipeline
+from sightqa.pipeline.runner import DEFAULT_STORAGE_DIR
 from sightqa.repositories.job_repository import JobRepository
 from sightqa.services.job_service import (
     InvalidVideoFileError,
@@ -62,16 +64,18 @@ def create_job(
     return JobResponse.model_validate(job)
 
 
-@router.post("/upload", response_model=JobResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/upload", response_model=JobResponse, status_code=status.HTTP_202_ACCEPTED)
 def upload_job_video(
-    background_tasks: BackgroundTasks,
     title: str = Form(..., min_length=3, max_length=120),
     description: str | None = Form(default=None, max_length=500),
+    camera_id: int | None = Form(default=None),
     file: UploadFile = File(...),
+    db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
     service: JobService = Depends(get_job_service),
+    publisher: EventPublisher = Depends(get_event_publisher),
 ) -> JobResponse:
-    """Upload a video file (MP4/AVI/MOV/MKV) and start analysis in the background."""
+    """Upload a video file (MP4/AVI/MOV/MKV), enqueue it on RabbitMQ, and return 202 Accepted."""
     if not file.filename:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -87,7 +91,18 @@ def upload_job_video(
         )
     except InvalidVideoFileError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
-    background_tasks.add_task(run_job_pipeline, job.id)
+    if camera_id is not None:
+        job.camera_id = camera_id
+        db.add(job)
+        db.commit()
+        db.refresh(job)
+    publisher.publish_video_job(
+        {
+            "job_id": job.id,
+            "camera_id": job.camera_id,
+            "video_path": job.video_source,
+        }
+    )
     return JobResponse.model_validate(job)
 
 

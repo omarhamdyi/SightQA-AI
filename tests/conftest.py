@@ -11,11 +11,14 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from sightqa.api.deps import get_event_publisher, get_redis_store
 from sightqa.api.main import app
 from sightqa.api.routers.auth import get_user_repository
 from sightqa.api.routers.jobs import get_job_service
 from sightqa.db.models import Base
 from sightqa.db.session import get_db
+from sightqa.infra.rabbitmq import InMemoryPublisher
+from sightqa.infra.redis_client import InMemoryRedisStore
 from sightqa.repositories.job_repository import JobRepository
 from sightqa.repositories.user_repository import UserRepository
 from sightqa.services.job_service import JobService
@@ -40,16 +43,30 @@ def db_session() -> Iterator[Session]:
 
 
 @pytest.fixture()
+def redis_store() -> InMemoryRedisStore:
+    """Provide an isolated in-memory Redis store per test."""
+    return InMemoryRedisStore()
+
+
+@pytest.fixture()
+def event_publisher() -> InMemoryPublisher:
+    """Provide an isolated in-memory RabbitMQ publisher per test."""
+    return InMemoryPublisher()
+
+
+@pytest.fixture()
 def anon_client(
     db_session: Session,
+    redis_store: InMemoryRedisStore,
+    event_publisher: InMemoryPublisher,
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> Iterator[TestClient]:
-    """Unauthenticated FastAPI TestClient wired to the isolated DB."""
+    """Unauthenticated FastAPI TestClient wired to the isolated DB, Redis, and RabbitMQ."""
     upload_dir = tmp_path / "uploads"
-    monkeypatch.setattr("sightqa.api.routers.jobs.run_job_pipeline", lambda job_id: None)
 
     app.dependency_overrides[get_db] = lambda: db_session
+    app.dependency_overrides[get_redis_store] = lambda: redis_store
+    app.dependency_overrides[get_event_publisher] = lambda: event_publisher
     app.dependency_overrides[get_job_service] = lambda: JobService(
         repository=JobRepository(db_session), upload_dir=upload_dir
     )

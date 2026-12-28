@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, status
@@ -9,21 +11,33 @@ from fastapi.responses import FileResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from sightqa.api.deps import get_redis_store
 from sightqa.api.routers.auth import router as auth_router
 from sightqa.api.routers.cameras import router as cameras_router
 from sightqa.api.routers.jobs import router as jobs_router
 from sightqa.api.routers.violations import router as violations_router
+from sightqa.core.config import validate_production_secrets
 from sightqa.core.logging import setup_logging
 from sightqa.db.session import get_db
+from sightqa.infra.redis_client import InMemoryRedisStore, RedisStore
 
 setup_logging()
 
 WEB_INDEX_PATH = Path(__file__).resolve().parent.parent / "web" / "index.html"
 
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    """Validate production secrets on API startup."""
+    validate_production_secrets()
+    yield
+
+
 app = FastAPI(
     title="SightQA — Kitchen Hygiene QA API",
     description="Automated Kitchen CCTV Hygiene Compliance & QA Escalation Backend",
     version="0.2.0",
+    lifespan=lifespan,
 )
 
 app.include_router(auth_router)
@@ -51,8 +65,11 @@ def liveness_check() -> dict[str, str]:
 
 
 @app.get("/health/ready", tags=["Health"])
-def readiness_check(db: Session = Depends(get_db)) -> dict[str, object]:
-    """Readiness probe verifying database connectivity."""
+def readiness_check(
+    db: Session = Depends(get_db),
+    redis_store: RedisStore | InMemoryRedisStore = Depends(get_redis_store),
+) -> dict[str, object]:
+    """Readiness probe verifying database and Redis connectivity."""
     try:
         db.execute(text("SELECT 1"))
     except Exception as exc:
@@ -60,4 +77,12 @@ def readiness_check(db: Session = Depends(get_db)) -> dict[str, object]:
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=f"Database unavailable: {exc}",
         ) from exc
-    return {"status": "ready", "checks": {"database": "ok"}}
+    try:
+        if not redis_store.ping():
+            raise RuntimeError("Redis ping returned False")
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Redis unavailable: {exc}",
+        ) from exc
+    return {"status": "ready", "checks": {"database": "ok", "redis": "ok"}}
