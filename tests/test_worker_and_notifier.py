@@ -7,9 +7,10 @@ from pathlib import Path
 
 import httpx
 from PIL import Image
+import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
-from sightqa.db.models import Camera, User, Violation
+from sightqa.db.models import Camera, Detection, Job, User, Violation
 from sightqa.inference_grpc.detector import DetectionResult
 from sightqa.infra.rabbitmq import InMemoryPublisher
 from sightqa.infra.redis_client import InMemoryRedisStore
@@ -191,3 +192,43 @@ def test_notification_dispatcher_delivers_webhook_and_telegram(tmp_path: Path) -
     assert result == {"webhook": True, "telegram": True}
     assert ("POST", "https://hooks.example.com/sightqa") in captured_requests
     assert ("POST", "https://api.telegram.org/bot123:ABC/sendPhoto") in captured_requests
+
+
+def test_process_clip_job_without_camera_id_auto_attaches_and_completes(
+    db_session: Session,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    job = Job(title="Uploaded Demo", video_source="uploads/demo.mp4", status="pending", camera_id=None)
+    db_session.add(job)
+    db_session.commit()
+    db_session.refresh(job)
+
+    frame_bytes = _sample_jpeg_bytes()
+
+    def _fake_ffmpeg(cmd: list[str], **_kwargs: object) -> None:
+        pattern = Path(cmd[-1])
+        out_dir = pattern.parent
+        (out_dir / "frame_00001.jpg").write_bytes(frame_bytes)
+        (out_dir / "frame_00002.jpg").write_bytes(frame_bytes)
+
+    monkeypatch.setattr("sightqa.worker.vision_worker.subprocess.run", _fake_ffmpeg)
+
+    bind = db_session.get_bind()
+    factory = sessionmaker(bind=bind, autoflush=False, autocommit=False)
+    worker = VisionWorker(
+        db_factory=factory,
+        inference_client=_FakeInferenceClient([DetectionResult("Bare Hand", 0.86, 40, 50, 90, 80)]),
+        redis_store=InMemoryRedisStore(),
+        storage_dir=tmp_path / "storage",
+        cooldown_seconds=120,
+    )
+
+    created_count = worker.process_clip_job(job.id)
+    db_session.refresh(job)
+
+    assert created_count == 1
+    assert job.status == "completed"
+    assert job.camera_id is not None
+    assert db_session.query(Violation).count() == 1
+    assert db_session.query(Detection).filter(Detection.job_id == job.id).count() == 2
