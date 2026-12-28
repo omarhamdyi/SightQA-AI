@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from sightqa.core.config import settings
 from sightqa.core.logging import setup_logging
-from sightqa.db.models import Camera, Job, Violation
+from sightqa.db.models import Camera, Detection, Job, Violation
 from sightqa.db.session import SessionLocal
 from sightqa.inference_grpc.client import InferenceClient
 from sightqa.infra.rabbitmq import VIDEO_JOBS_QUEUE, RabbitMQBroker
@@ -24,6 +24,8 @@ from sightqa.infra.redis_client import InMemoryRedisStore, RedisStore
 from sightqa.worker.rule_engine import annotate_and_save_snapshot, evaluate_gloves_rule
 
 logger = logging.getLogger("worker")
+
+UPLOAD_CAMERA_RTSP_URL = "upload://local"
 
 
 class VisionWorker:
@@ -46,6 +48,27 @@ class VisionWorker:
         self._cooldown_seconds = cooldown_seconds
         self._conf_threshold = conf_threshold
 
+    @staticmethod
+    def _get_or_create_upload_camera(db: Session) -> Camera:
+        """Return the shared virtual camera used for on-demand `.mp4` clip uploads."""
+        existing = db.scalar(
+            select(Camera).where(Camera.rtsp_url == UPLOAD_CAMERA_RTSP_URL)
+        )
+        if existing is not None:
+            return existing
+        cam = Camera(
+            name="On-Demand Clip Uploads",
+            branch_name="Uploaded Clips",
+            rtsp_url=UPLOAD_CAMERA_RTSP_URL,
+            rules_enabled=["no_gloves"],
+            is_active=False,
+            shadow_mode=True,
+        )
+        db.add(cam)
+        db.commit()
+        db.refresh(cam)
+        return cam
+
     def process_frame(
         self,
         *,
@@ -53,12 +76,16 @@ class VisionWorker:
         frame_bytes: bytes,
         frame_number: int,
         job_id: int | None = None,
+        allow_inactive: bool = False,
+        use_cooldown: bool = True,
+        save_detections: bool = False,
+        create_violation: bool = True,
     ) -> Violation | None:
-        """Run gRPC gloves detection, apply Redis cooldown, save snapshot, and record violation."""
+        """Run gRPC gloves detection, apply cooldown, save snapshot, and record violation."""
         db = self._db_factory()
         try:
             camera = db.get(Camera, camera_id)
-            if camera is None or not camera.is_active:
+            if camera is None or (not allow_inactive and not camera.is_active):
                 return None
 
             _, detections = self._inference.detect_frame_bytes(
@@ -66,6 +93,26 @@ class VisionWorker:
                 frame_number=frame_number,
                 image_bytes=frame_bytes,
             )
+
+            if save_detections and job_id is not None and detections:
+                for det in detections:
+                    db.add(
+                        Detection(
+                            job_id=job_id,
+                            frame_number=frame_number,
+                            label=det.label,
+                            confidence=round(float(det.confidence), 4),
+                            bbox_x=det.bbox_x,
+                            bbox_y=det.bbox_y,
+                            bbox_w=det.bbox_w,
+                            bbox_h=det.bbox_h,
+                        )
+                    )
+                db.commit()
+
+            if not create_violation:
+                return None
+
             violation_det = evaluate_gloves_rule(
                 detections,
                 list(camera.rules_enabled or []),
@@ -74,14 +121,15 @@ class VisionWorker:
             if violation_det is None:
                 return None
 
-            acquired = self._redis.acquire_cooldown(
-                camera.id,
-                "no_gloves",
-                ttl_seconds=self._cooldown_seconds,
-            )
-            if not acquired:
-                logger.info("Cooldown active for camera_id=%s rule=no_gloves; skipping", camera.id)
-                return None
+            if use_cooldown:
+                acquired = self._redis.acquire_cooldown(
+                    camera.id,
+                    "no_gloves",
+                    ttl_seconds=self._cooldown_seconds,
+                )
+                if not acquired:
+                    logger.info("Cooldown active for camera_id=%s rule=no_gloves; skipping", camera.id)
+                    return None
 
             ts_ms = int(time.time() * 1000)
             snapshot_path = (
@@ -125,8 +173,8 @@ class VisionWorker:
                 logger.warning("Clip job_id=%s not found", job_id)
                 return 0
             if job.camera_id is None:
-                logger.warning("Clip job_id=%s has no camera_id; skipping", job_id)
-                return 0
+                upload_cam = self._get_or_create_upload_camera(db)
+                job.camera_id = upload_cam.id
             job.status = "processing"
             db.commit()
             video_source = job.video_source
@@ -135,6 +183,8 @@ class VisionWorker:
             db.close()
 
         violations_created = 0
+        cooldown_frames = max(self._cooldown_seconds // 2, 1)
+        last_violation_frame = -cooldown_frames
         try:
             with tempfile.TemporaryDirectory() as tmpdir:
                 pattern = str(Path(tmpdir) / "frame_%05d.jpg")
@@ -155,14 +205,20 @@ class VisionWorker:
                     timeout=180,
                 )
                 for idx, frame_path in enumerate(sorted(Path(tmpdir).glob("frame_*.jpg")), start=1):
+                    in_cooldown = (idx - last_violation_frame) < cooldown_frames
                     created = self.process_frame(
                         camera_id=camera_id,
                         frame_bytes=frame_path.read_bytes(),
                         frame_number=idx,
                         job_id=job_id,
+                        allow_inactive=True,
+                        use_cooldown=False,
+                        save_detections=True,
+                        create_violation=not in_cooldown,
                     )
                     if created is not None:
                         violations_created += 1
+                        last_violation_frame = idx
 
             db = self._db_factory()
             try:
