@@ -1,4 +1,4 @@
-"""API tests for VisionFlow health, dashboard, JSON jobs CRUD, and video uploads."""
+"""API tests for SightQA health, dashboard, JSON jobs CRUD, and video uploads."""
 
 from __future__ import annotations
 

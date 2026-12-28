@@ -5,8 +5,8 @@ from __future__ import annotations
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from visionflow.core.security import create_access_token, hash_password
-from visionflow.db.models import User
+from sightqa.core.security import create_access_token, hash_password
+from sightqa.db.models import User
 
 
 def _create_user_headers(db_session: Session, *, email: str, role: str) -> dict[str, str]:
@@ -27,7 +27,7 @@ def test_admin_can_create_list_and_patch_cameras_with_masked_rtsp(
     anon_client: TestClient,
     db_session: Session,
 ) -> None:
-    admin_headers = _create_user_headers(db_session, email="admin@visionflow.ai", role="admin")
+    admin_headers = _create_user_headers(db_session, email="admin@sightqa.ai", role="admin")
 
     create_res = anon_client.post(
         "/api/v1/cameras",
@@ -75,9 +75,9 @@ def test_non_admin_cannot_create_or_update_cameras_but_can_list(
     anon_client: TestClient,
     db_session: Session,
 ) -> None:
-    admin_headers = _create_user_headers(db_session, email="admin2@visionflow.ai", role="admin")
-    qa_headers = _create_user_headers(db_session, email="qa@visionflow.ai", role="qa_reviewer")
-    mgr_headers = _create_user_headers(db_session, email="mgr@visionflow.ai", role="branch_manager")
+    admin_headers = _create_user_headers(db_session, email="admin2@sightqa.ai", role="admin")
+    qa_headers = _create_user_headers(db_session, email="qa@sightqa.ai", role="qa_reviewer")
+    mgr_headers = _create_user_headers(db_session, email="mgr@sightqa.ai", role="branch_manager")
 
     cam_res = anon_client.post(
         "/api/v1/cameras",

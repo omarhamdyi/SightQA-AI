@@ -7,7 +7,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from visionflow.pipeline.preprocessor import (
+from sightqa.pipeline.preprocessor import (
     parse_ffprobe_output,
     preprocess_frames_parallel,
     preprocess_frames_sequential,

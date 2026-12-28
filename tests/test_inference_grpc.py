@@ -8,8 +8,8 @@ import grpc
 import pytest
 from PIL import Image
 
-from visionflow.inference_grpc.client import InferenceClient
-from visionflow.inference_grpc.server import create_grpc_server
+from sightqa.inference_grpc.client import InferenceClient
+from sightqa.inference_grpc.server import create_grpc_server
 
 
 def test_grpc_detect_frame_roundtrip() -> None:

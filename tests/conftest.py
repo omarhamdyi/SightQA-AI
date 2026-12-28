@@ -1,4 +1,4 @@
-"""Pytest fixtures for VisionFlow API, auth, and service tests."""
+"""Pytest fixtures for SightQA API, auth, and service tests."""
 
 from __future__ import annotations
 
@@ -11,14 +11,14 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from visionflow.api.main import app
-from visionflow.api.routers.auth import get_user_repository
-from visionflow.api.routers.jobs import get_job_service
-from visionflow.db.models import Base
-from visionflow.db.session import get_db
-from visionflow.repositories.job_repository import JobRepository
-from visionflow.repositories.user_repository import UserRepository
-from visionflow.services.job_service import JobService
+from sightqa.api.main import app
+from sightqa.api.routers.auth import get_user_repository
+from sightqa.api.routers.jobs import get_job_service
+from sightqa.db.models import Base
+from sightqa.db.session import get_db
+from sightqa.repositories.job_repository import JobRepository
+from sightqa.repositories.user_repository import UserRepository
+from sightqa.services.job_service import JobService
 
 
 @pytest.fixture()
@@ -47,7 +47,7 @@ def anon_client(
 ) -> Iterator[TestClient]:
     """Unauthenticated FastAPI TestClient wired to the isolated DB."""
     upload_dir = tmp_path / "uploads"
-    monkeypatch.setattr("visionflow.api.routers.jobs.run_job_pipeline", lambda job_id: None)
+    monkeypatch.setattr("sightqa.api.routers.jobs.run_job_pipeline", lambda job_id: None)
 
     app.dependency_overrides[get_db] = lambda: db_session
     app.dependency_overrides[get_job_service] = lambda: JobService(
@@ -67,7 +67,7 @@ def client(anon_client: TestClient) -> TestClient:
         "/api/v1/auth/register",
         json={
             "full_name": "Omar Hamdy",
-            "email": "omar@visionflow.ai",
+            "email": "omar@sightqa.ai",
             "password": "securepassword123",
         },
     )

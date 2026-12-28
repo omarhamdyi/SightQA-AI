@@ -10,14 +10,14 @@ def test_register_login_and_me(anon_client: TestClient) -> None:
         "/api/v1/auth/register",
         json={
             "full_name": "Sara Ali",
-            "email": "sara@visionflow.ai",
+            "email": "sara@sightqa.ai",
             "password": "strongpassword123",
         },
     )
     assert reg.status_code == 201
     body = reg.json()
     assert body["token_type"] == "bearer"
-    assert body["user"]["email"] == "sara@visionflow.ai"
+    assert body["user"]["email"] == "sara@sightqa.ai"
     assert "hashed_password" not in body["user"]
 
     # Duplicate registration returns 409
@@ -25,7 +25,7 @@ def test_register_login_and_me(anon_client: TestClient) -> None:
         "/api/v1/auth/register",
         json={
             "full_name": "Sara Duplicate",
-            "email": "sara@visionflow.ai",
+            "email": "sara@sightqa.ai",
             "password": "anotherpassword",
         },
     )
@@ -34,14 +34,14 @@ def test_register_login_and_me(anon_client: TestClient) -> None:
     # Wrong password returns 401
     bad = anon_client.post(
         "/api/v1/auth/login",
-        json={"email": "sara@visionflow.ai", "password": "wrongpassword"},
+        json={"email": "sara@sightqa.ai", "password": "wrongpassword"},
     )
     assert bad.status_code == 401
 
     # Valid login returns JWT that unlocks /me
     login = anon_client.post(
         "/api/v1/auth/login",
-        json={"email": "sara@visionflow.ai", "password": "strongpassword123"},
+        json={"email": "sara@sightqa.ai", "password": "strongpassword123"},
     )
     assert login.status_code == 200
     token = login.json()["access_token"]
@@ -68,7 +68,7 @@ def test_user_ownership_authorization_returns_403(anon_client: TestClient) -> No
     # Register User A and create a video job
     reg_a = anon_client.post(
         "/api/v1/auth/register",
-        json={"full_name": "Alice", "email": "alice@visionflow.ai", "password": "password1234"},
+        json={"full_name": "Alice", "email": "alice@sightqa.ai", "password": "password1234"},
     )
     token_a = reg_a.json()["access_token"]
     headers_a = {"Authorization": f"Bearer {token_a}"}
@@ -84,7 +84,7 @@ def test_user_ownership_authorization_returns_403(anon_client: TestClient) -> No
     # Register User B
     reg_b = anon_client.post(
         "/api/v1/auth/register",
-        json={"full_name": "Bob", "email": "bob@visionflow.ai", "password": "password1234"},
+        json={"full_name": "Bob", "email": "bob@sightqa.ai", "password": "password1234"},
     )
     token_b = reg_b.json()["access_token"]
     headers_b = {"Authorization": f"Bearer {token_b}"}

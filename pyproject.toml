@@ -1,5 +1,5 @@
 [project]
-name = "vision-flow"
+name = "sightqa"
 version = "0.1.0"
 description = "SightQA — Kitchen Gloves Compliance & Hygiene QA Backend"
 readme = "README.md"

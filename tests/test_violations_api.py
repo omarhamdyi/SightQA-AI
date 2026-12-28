@@ -8,8 +8,8 @@ from fastapi.testclient import TestClient
 from PIL import Image
 from sqlalchemy.orm import Session
 
-from visionflow.core.security import create_access_token, hash_password
-from visionflow.db.models import Camera, User, Violation
+from sightqa.core.security import create_access_token, hash_password
+from sightqa.db.models import Camera, User, Violation
 
 
 def _make_user(db_session: Session, *, email: str, role: str) -> tuple[User, dict[str, str]]:
