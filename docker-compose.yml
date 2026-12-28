@@ -9,7 +9,7 @@ services:
     ports:
       - "5439:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - sightqa_postgres_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U sightqa -d sightqa"]
       interval: 5s
@@ -140,4 +140,4 @@ services:
       - api
 
 volumes:
-  postgres_data:
+  sightqa_postgres_data:
