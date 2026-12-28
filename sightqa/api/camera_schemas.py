@@ -27,6 +27,7 @@ class CameraCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=120)
     branch_name: str = Field(..., min_length=1, max_length=120)
     rtsp_url: str = Field(..., min_length=5, max_length=500)
+    alert_channel: str | None = Field(default=None, max_length=500)
     rules_enabled: list[str] = Field(default_factory=lambda: ["no_gloves"])
     is_active: bool = True
     shadow_mode: bool = True
@@ -43,6 +44,7 @@ class CameraUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
     branch_name: str | None = Field(default=None, min_length=1, max_length=120)
     rtsp_url: str | None = Field(default=None, min_length=5, max_length=500)
+    alert_channel: str | None = Field(default=None, max_length=500)
     rules_enabled: list[str] | None = None
     is_active: bool | None = None
     shadow_mode: bool | None = None
@@ -64,6 +66,7 @@ class CameraResponse(BaseModel):
     name: str
     branch_name: str
     rtsp_url: str
+    alert_channel: str | None = None
     rules_enabled: list[str]
     is_active: bool
     shadow_mode: bool

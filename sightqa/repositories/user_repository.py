@@ -23,12 +23,20 @@ class UserRepository:
         stmt = select(User).where(User.email == email.lower())
         return self._db.scalar(stmt)
 
-    def create(self, *, full_name: str, email: str, hashed_password: str) -> User:
+    def create(
+        self,
+        *,
+        full_name: str,
+        email: str,
+        hashed_password: str,
+        role: str = "user",
+    ) -> User:
         """Persist and return a new User record."""
         user = User(
             full_name=full_name,
             email=email.lower(),
             hashed_password=hashed_password,
+            role=role,
         )
         self._db.add(user)
         self._db.commit()

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
@@ -13,6 +14,7 @@ class UserRegister(BaseModel):
     full_name: str = Field(..., min_length=2, max_length=100, examples=["Omar Hamdy"])
     email: EmailStr = Field(..., examples=["omar@sightqa.ai"])
     password: str = Field(..., min_length=8, max_length=72)
+    role: Literal["admin", "qa_reviewer", "branch_manager", "user"] = "user"
 
 
 class UserLogin(BaseModel):

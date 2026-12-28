@@ -30,6 +30,7 @@ def create_camera(
         name=payload.name.strip(),
         branch_name=payload.branch_name.strip(),
         rtsp_url=payload.rtsp_url.strip(),
+        alert_channel=payload.alert_channel.strip() if payload.alert_channel else None,
         rules_enabled=payload.rules_enabled,
         is_active=payload.is_active,
         shadow_mode=payload.shadow_mode,

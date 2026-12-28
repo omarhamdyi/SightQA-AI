@@ -90,6 +90,7 @@ class ViolationService:
                     "camera_id": saved.camera_id,
                     "camera_name": camera.name,
                     "branch_name": camera.branch_name,
+                    "alert_channel": camera.alert_channel,
                     "rule_type": saved.rule_type,
                     "label": saved.label,
                     "confidence": saved.confidence,
