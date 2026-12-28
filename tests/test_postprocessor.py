@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from visionflow.inference_grpc.detector import DetectionResult
-from visionflow.pipeline.postprocessor import (
+from sightqa.inference_grpc.detector import DetectionResult
+from sightqa.pipeline.postprocessor import (
     apply_nms,
     compute_confidence_stats,
     summarize_traffic_counts,

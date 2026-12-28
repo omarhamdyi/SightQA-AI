@@ -9,15 +9,15 @@ import httpx
 from PIL import Image
 from sqlalchemy.orm import Session, sessionmaker
 
-from visionflow.db.models import Camera, User, Violation
-from visionflow.inference_grpc.detector import DetectionResult
-from visionflow.infra.rabbitmq import InMemoryPublisher
-from visionflow.infra.redis_client import InMemoryRedisStore
-from visionflow.notifier.dispatcher import NotificationDispatcher
-from visionflow.repositories.violation_repository import ViolationRepository
-from visionflow.services.violation_service import ViolationService
-from visionflow.worker.rule_engine import evaluate_gloves_rule
-from visionflow.worker.vision_worker import VisionWorker
+from sightqa.db.models import Camera, User, Violation
+from sightqa.inference_grpc.detector import DetectionResult
+from sightqa.infra.rabbitmq import InMemoryPublisher
+from sightqa.infra.redis_client import InMemoryRedisStore
+from sightqa.notifier.dispatcher import NotificationDispatcher
+from sightqa.repositories.violation_repository import ViolationRepository
+from sightqa.services.violation_service import ViolationService
+from sightqa.worker.rule_engine import evaluate_gloves_rule
+from sightqa.worker.vision_worker import VisionWorker
 
 
 class _FakeInferenceClient:
