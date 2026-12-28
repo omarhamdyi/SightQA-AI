@@ -1,17 +1,21 @@
-"""Object detector wrapper supporting real YOLOv8 hygiene inference with a fast fallback."""
+"""Object detector wrapper supporting real YOLO-World inference with a fast fallback."""
 
 from __future__ import annotations
 
 import io
 import logging
+import os
 from dataclasses import dataclass
+from pathlib import Path
 
 from PIL import Image
 
 logger = logging.getLogger("inference_grpc")
 
 HYGIENE_LABELS = {"Bare Hand", "Glove"}
-TRAFFIC_AND_CROWD_LABELS = {"person", "bicycle", "car", "motorcycle", "bus", "truck"}
+YOLO_WORLD_PROMPTS = ["bare hand", "black glove", "clear plastic glove", "hand wearing glove"]
+GLOVE_CONFIDENT_THRESHOLD = 0.65
+MIN_DETECTION_CONFIDENCE = 0.25
 
 
 @dataclass(frozen=True)
@@ -27,46 +31,66 @@ class DetectionResult:
 
 
 class VisionDetector:
-    """Runs YOLOv8 (when `ultralytics` is installed) or a deterministic fallback detector."""
+    """Runs YOLO-World (`yolov8s-worldv2.pt`) on CPU or a deterministic fallback for CI tests."""
 
     def __init__(
         self,
-        model_weights: str = "yolov8n.pt",
+        model_weights: str | None = None,
         allowed_labels: set[str] | None = None,
     ) -> None:
         self._model = None
         self._allowed_labels = allowed_labels if allowed_labels is not None else HYGIENE_LABELS
         self.model_name = "sightqa-gloves-fallback-v1"
 
-        try:
-            from ultralytics import YOLO  # type: ignore[import-not-found]
+        weights_path = model_weights or os.getenv("MODEL_PATH", "yolov8s-worldv2.pt")
+        backend = os.getenv("DETECTOR_BACKEND", "auto").lower()
+        if backend == "fallback":
+            logger.info("DETECTOR_BACKEND=fallback; using lightweight fallback detector")
+            return
 
-            self._model = YOLO(model_weights)
-            self.model_name = model_weights
-            logger.info("Loaded real YOLO model: %s", model_weights)
+        try:
+            from ultralytics import YOLOWorld  # type: ignore[import-not-found]
+
+            model = YOLOWorld(weights_path)
+            model.set_classes(YOLO_WORLD_PROMPTS)
+            self._model = model
+            self.model_name = f"yolo-world:{Path(weights_path).name}"
+            logger.info("Loaded real YOLO-World model: %s", weights_path)
         except Exception as exc:
-            logger.warning("Ultralytics YOLO unavailable (%s); using lightweight fallback detector", exc)
+            logger.warning("YOLO-World unavailable (%s); using lightweight fallback detector", exc)
 
     def detect(self, image_bytes: bytes, frame_number: int = 1) -> list[DetectionResult]:
-        """Run object detection on raw JPEG/PNG bytes and return traffic/crowd boxes."""
+        """Run object detection on raw JPEG/PNG bytes and return calibrated gloves/bare-hand boxes."""
         with Image.open(io.BytesIO(image_bytes)) as img:
             width, height = img.size
             if self._model is not None:
-                return self._run_yolo(img)
+                return self._run_yolo(img.convert("RGB"))
             return self._run_fallback(width=width, height=height, frame_number=frame_number)
 
     def _run_yolo(self, img: Image.Image) -> list[DetectionResult]:
-        """Run real Ultralytics YOLO inference and filter for configured labels."""
-        results = self._model.predict(img, verbose=False)
+        """Run YOLO-World inference and map detections to calibrated `Glove` / `Bare Hand` classes."""
+        results = self._model.predict(
+            img,
+            conf=MIN_DETECTION_CONFIDENCE,
+            device="cpu",
+            verbose=False,
+        )
         detections: list[DetectionResult] = []
         for res in results:
             names = res.names
             for box in res.boxes:
                 cls_id = int(box.cls[0].item())
-                label = str(names[cls_id])
+                raw_label = str(names[cls_id]).lower()
+                conf = float(box.conf[0].item())
+
+                if raw_label == "bare hand" or conf < GLOVE_CONFIDENT_THRESHOLD:
+                    label = "Bare Hand"
+                else:
+                    label = "Glove"
+
                 if label not in self._allowed_labels:
                     continue
-                conf = float(box.conf[0].item())
+
                 x1, y1, x2, y2 = [float(v) for v in box.xyxy[0].tolist()]
                 detections.append(
                     DetectionResult(

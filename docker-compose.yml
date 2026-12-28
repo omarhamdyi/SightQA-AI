@@ -49,12 +49,16 @@ services:
   inference-grpc:
     build:
       context: .
-      dockerfile: Dockerfile
+      dockerfile: Dockerfile.inference
     container_name: sightqa-inference-grpc
     command: ["python", "-m", "sightqa.inference_grpc.server"]
     environment:
       GRPC_PORT: "50051"
+      MODEL_PATH: /app/yolov8s-worldv2.pt
       LOG_LEVEL: INFO
+    volumes:
+      - ./yolov8s-worldv2.pt:/app/yolov8s-worldv2.pt:ro
+      - ./weights:/app/weights:ro
     expose:
       - "50051"
 
@@ -97,6 +101,7 @@ services:
       INFERENCE_GRPC_TARGET: inference-grpc:50051
       STORAGE_DIR: /app/storage
       UPLOADS_DIR: /app/uploads
+      GLOVES_CONFIDENCE_THRESHOLD: "0.25"
       LOG_LEVEL: INFO
     volumes:
       - ./uploads:/app/uploads
