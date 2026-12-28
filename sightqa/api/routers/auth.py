@@ -92,6 +92,7 @@ def register(
         full_name=payload.full_name.strip(),
         email=str(payload.email).lower(),
         hashed_password=hash_password(payload.password),
+        role=payload.role,
     )
     token = create_access_token(subject=str(user.id))
     logger.info("Registered user id=%s email=%s", user.id, user.email)

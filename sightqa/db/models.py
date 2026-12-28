@@ -44,6 +44,7 @@ class Camera(Base):
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     branch_name: Mapped[str] = mapped_column(String(120), nullable=False)
     rtsp_url: Mapped[str] = mapped_column(String(500), nullable=False)
+    alert_channel: Mapped[str | None] = mapped_column(String(500), nullable=True)
     rules_enabled: Mapped[list[str]] = mapped_column(
         JSON,
         nullable=False,
