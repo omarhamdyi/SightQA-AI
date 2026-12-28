@@ -1,10 +1,10 @@
-"""SQLAlchemy ORM models for VisionFlow (`users`, `jobs`, and `detections`)."""
+"""SQLAlchemy ORM models for SightQA (`users`, `cameras`, `jobs`, `detections`, `violations`)."""
 
 from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from visionflow.db.session import Base
@@ -30,6 +30,38 @@ class User(Base):
         back_populates="owner",
         cascade="all, delete-orphan",
     )
+    reviewed_violations: Mapped[list[Violation]] = relationship(
+        back_populates="reviewer",
+    )
+
+
+class Camera(Base):
+    """Registered kitchen/station RTSP camera monitored by SightQA."""
+
+    __tablename__ = "cameras"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    branch_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    rtsp_url: Mapped[str] = mapped_column(String(500), nullable=False)
+    rules_enabled: Mapped[list[str]] = mapped_column(
+        JSON,
+        nullable=False,
+        default=lambda: ["no_gloves"],
+    )
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, index=True)
+    shadow_mode: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+    )
+
+    jobs: Mapped[list[Job]] = relationship(back_populates="camera")
+    violations: Mapped[list[Violation]] = relationship(
+        back_populates="camera",
+        cascade="all, delete-orphan",
+    )
 
 
 class Job(Base):
@@ -41,6 +73,12 @@ class Job(Base):
     owner_id: Mapped[int | None] = mapped_column(
         Integer,
         ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
+    )
+    camera_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("cameras.id", ondelete="SET NULL"),
         nullable=True,
         index=True,
     )
@@ -56,10 +94,12 @@ class Job(Base):
     )
 
     owner: Mapped[User | None] = relationship(back_populates="jobs")
+    camera: Mapped[Camera | None] = relationship(back_populates="jobs")
     detections: Mapped[list[Detection]] = relationship(
         back_populates="job",
         cascade="all, delete-orphan",
     )
+    violations: Mapped[list[Violation]] = relationship(back_populates="job")
 
 
 class Detection(Base):
@@ -88,3 +128,51 @@ class Detection(Base):
     )
 
     job: Mapped[Job] = relationship(back_populates="detections")
+
+
+class Violation(Base):
+    """Hygiene rule violation detected from live RTSP or recorded clip analysis."""
+
+    __tablename__ = "violations"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    camera_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("cameras.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    job_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("jobs.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    rule_type: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    label: Mapped[str] = mapped_column(String(64), nullable=False)
+    confidence: Mapped[float] = mapped_column(Float, nullable=False)
+    severity: Mapped[str] = mapped_column(String(16), nullable=False, default="high")
+    snapshot_path: Mapped[str] = mapped_column(String(500), nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="pending_review",
+        index=True,
+    )
+    reviewed_by: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    staff_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    manager_action: Mapped[str] = mapped_column(String(32), nullable=False, default="none")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+        index=True,
+    )
+
+    camera: Mapped[Camera] = relationship(back_populates="violations")
+    job: Mapped[Job | None] = relationship(back_populates="violations")
+    reviewer: Mapped[User | None] = relationship(back_populates="reviewed_violations")

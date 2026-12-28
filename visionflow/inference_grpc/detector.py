@@ -1,4 +1,4 @@
-"""Object detector wrapper supporting real YOLOv8n inference with a fast fallback."""
+"""Object detector wrapper supporting real YOLOv8 hygiene inference with a fast fallback."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from PIL import Image
 
 logger = logging.getLogger("inference_grpc")
 
+HYGIENE_LABELS = {"Bare Hand", "Glove"}
 TRAFFIC_AND_CROWD_LABELS = {"person", "bicycle", "car", "motorcycle", "bus", "truck"}
 
 
@@ -26,11 +27,16 @@ class DetectionResult:
 
 
 class VisionDetector:
-    """Runs YOLOv8n (when `ultralytics` is installed) or a deterministic fallback detector."""
+    """Runs YOLOv8 (when `ultralytics` is installed) or a deterministic fallback detector."""
 
-    def __init__(self, model_weights: str = "yolov8n.pt") -> None:
+    def __init__(
+        self,
+        model_weights: str = "yolov8n.pt",
+        allowed_labels: set[str] | None = None,
+    ) -> None:
         self._model = None
-        self.model_name = "visionflow-fallback-v1"
+        self._allowed_labels = allowed_labels if allowed_labels is not None else HYGIENE_LABELS
+        self.model_name = "sightqa-gloves-fallback-v1"
 
         try:
             from ultralytics import YOLO  # type: ignore[import-not-found]
@@ -50,7 +56,7 @@ class VisionDetector:
             return self._run_fallback(width=width, height=height, frame_number=frame_number)
 
     def _run_yolo(self, img: Image.Image) -> list[DetectionResult]:
-        """Run real Ultralytics YOLOv8n inference and filter for traffic/crowd classes."""
+        """Run real Ultralytics YOLO inference and filter for configured labels."""
         results = self._model.predict(img, verbose=False)
         detections: list[DetectionResult] = []
         for res in results:
@@ -58,7 +64,7 @@ class VisionDetector:
             for box in res.boxes:
                 cls_id = int(box.cls[0].item())
                 label = str(names[cls_id])
-                if label not in TRAFFIC_AND_CROWD_LABELS:
+                if label not in self._allowed_labels:
                     continue
                 conf = float(box.conf[0].item())
                 x1, y1, x2, y2 = [float(v) for v in box.xyxy[0].tolist()]
@@ -75,11 +81,10 @@ class VisionDetector:
         return detections
 
     def _run_fallback(self, *, width: int, height: int, frame_number: int) -> list[DetectionResult]:
-        """Deterministic lightweight detections for CI/unit tests without PyTorch."""
+        """Deterministic lightweight gloves detections for CI/unit tests without PyTorch."""
         base_x = float((frame_number * 37) % max(width - 120, 1))
         base_y = float((frame_number * 23) % max(height - 90, 1))
         return [
-            DetectionResult("car", 0.94, base_x, base_y, 120.0, 75.0),
-            DetectionResult("person", 0.89, base_x + 40.0, base_y + 15.0, 45.0, 90.0),
-            DetectionResult("car", 0.42, base_x + 10.0, base_y + 5.0, 110.0, 70.0),
+            DetectionResult("Bare Hand", 0.78, base_x, base_y, 85.0, 70.0),
+            DetectionResult("Glove", 0.91, base_x + 110.0, base_y + 15.0, 80.0, 65.0),
         ]

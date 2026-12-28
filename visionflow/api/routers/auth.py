@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -55,6 +56,21 @@ def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
     return user
+
+
+def require_roles(*allowed_roles: str) -> Callable[..., User]:
+    """Return a FastAPI dependency enforcing that `current_user.role` is in `allowed_roles`."""
+    allowed = set(allowed_roles)
+
+    def _role_guard(current_user: User = Depends(get_current_user)) -> User:
+        if current_user.role not in allowed:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Requires one of roles: {', '.join(sorted(allowed))}",
+            )
+        return current_user
+
+    return _role_guard
 
 
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
