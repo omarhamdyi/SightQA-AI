@@ -42,3 +42,19 @@ class UserRepository:
         self._db.commit()
         self._db.refresh(user)
         return user
+
+    def update_profile(self, user: User, *, full_name: str) -> User:
+        """Update and persist the user's profile name."""
+        user.full_name = full_name
+        self._db.add(user)
+        self._db.commit()
+        self._db.refresh(user)
+        return user
+
+    def update_password(self, user: User, *, hashed_password: str) -> User:
+        """Update and persist the user's hashed password."""
+        user.hashed_password = hashed_password
+        self._db.add(user)
+        self._db.commit()
+        self._db.refresh(user)
+        return user

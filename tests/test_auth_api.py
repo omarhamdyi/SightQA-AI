@@ -115,3 +115,40 @@ def test_user_ownership_authorization_returns_403(anon_client: TestClient) -> No
     assert "counts_by_label" in body
     assert "timeline" in body
     assert "detections" in body
+
+
+def test_update_profile_and_change_password(anon_client: TestClient) -> None:
+    reg = anon_client.post(
+        "/api/v1/auth/register",
+        json={"full_name": "Omar Test", "email": "omar.pw@sightqa.ai", "password": "oldpassword123"},
+    )
+    assert reg.status_code == 201
+    headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+
+    patch_res = anon_client.patch(
+        "/api/v1/auth/me",
+        json={"full_name": "Omar Updated"},
+        headers=headers,
+    )
+    assert patch_res.status_code == 200
+    assert patch_res.json()["full_name"] == "Omar Updated"
+
+    bad_pw = anon_client.post(
+        "/api/v1/auth/change-password",
+        json={"current_password": "wrongpassword", "new_password": "newpassword123"},
+        headers=headers,
+    )
+    assert bad_pw.status_code == 400
+
+    good_pw = anon_client.post(
+        "/api/v1/auth/change-password",
+        json={"current_password": "oldpassword123", "new_password": "newpassword123"},
+        headers=headers,
+    )
+    assert good_pw.status_code == 200
+
+    login_new = anon_client.post(
+        "/api/v1/auth/login",
+        json={"email": "omar.pw@sightqa.ai", "password": "newpassword123"},
+    )
+    assert login_new.status_code == 200

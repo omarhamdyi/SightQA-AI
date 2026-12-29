@@ -36,6 +36,7 @@ class JobResponse(BaseModel):
     """Response payload representing a single video processing job."""
 
     id: int
+    camera_id: int | None = None
     title: str
     video_source: str
     description: str | None = None

@@ -43,8 +43,14 @@ services:
   mediamtx:
     image: bluenviron/mediamtx:latest
     container_name: sightqa-mediamtx
+    environment:
+      MTX_HLSVARIANT: mpegts
+      MTX_HLSALWAYSREMUX: "yes"
+      MTX_HLSSEGMENTDURATION: 1s
+      MTX_HLSSEGMENTCOUNT: "7"
     expose:
       - "8554"
+      - "8888"
 
   inference-grpc:
     build:
@@ -74,10 +80,13 @@ services:
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
       INFERENCE_GRPC_TARGET: inference-grpc:50051
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-change-me-in-production-sightqa-secret-key}
+      MEDIAMTX_RTSP_BASE: rtsp://mediamtx:8554
+      ENABLE_STREAM_SIMULATOR: ${ENABLE_STREAM_SIMULATOR:-true}
       LOG_LEVEL: INFO
     volumes:
       - ./uploads:/app/uploads
       - ./storage:/app/storage
+      - ./samples:/app/samples:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -143,6 +152,7 @@ services:
       - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
       - api
+      - mediamtx
 
 volumes:
   sightqa_postgres_data:

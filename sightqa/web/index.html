@@ -1,853 +1,2246 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SightQA — Kitchen Gloves Compliance QA</title>
+  <title>SightQA — Kitchen Safety & Compliance</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['"Space Grotesk"', 'sans-serif'],
+            sans: ['"Inter"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            obsidian: '#0B1120',
+            'obsidian-card': '#11192C',
+            slatebg: '#EDF2F7',
+            emerald: {
+              400: '#34D399',
+              500: '#10B981',
+              600: '#059669',
+            }
+          }
+        }
+      }
+    };
+  </script>
   <style>
-    :root, html[data-theme="dark"] {
-      --bg: #080C15;
-      --sidebar: #0D1320;
-      --bg-elevated: #0F1625;
-      --surface: #121A2C;
-      --surface-alt: #172136;
-      --surface-hover: #1D2A44;
-      --border: rgba(148, 163, 184, 0.14);
-      --border-strong: rgba(148, 163, 184, 0.28);
-      --text: #F8FAFC;
-      --muted: #94A3B8;
-      --primary: #3B82F6;
-      --primary-hover: #2563EB;
-      --primary-soft: rgba(59, 130, 246, 0.15);
-      --green: #22C55E;
-      --green-soft: rgba(34, 197, 94, 0.15);
-      --amber: #F59E0B;
-      --amber-soft: rgba(245, 158, 11, 0.15);
-      --red: #EF4444;
-      --red-soft: rgba(239, 68, 68, 0.15);
-      --shadow-card: 0 18px 40px -24px rgba(0, 0, 0, 0.78);
+    :root {
+      --obsidian: #0B1120;
+      --obsidian-soft: #111A2E;
+      --workspace: #EDF2F7;
+      --workspace-seam: #E8EEF5;
+      --card: #FFFFFF;
+      --border-light: rgba(15, 23, 42, 0.08);
+      --border-dark: rgba(148, 163, 184, 0.14);
+      --mx: 40%;
+      --my: 38%;
     }
-
-    html[data-theme="light"] {
-      --bg: #F3F6FB;
-      --sidebar: #FFFFFF;
-      --bg-elevated: #FFFFFF;
-      --surface: #FFFFFF;
-      --surface-alt: #F8FAFC;
-      --surface-hover: #F1F5F9;
-      --border: rgba(15, 23, 42, 0.09);
-      --border-strong: rgba(15, 23, 42, 0.18);
-      --text: #0F172A;
-      --muted: #64748B;
-      --primary: #2563EB;
-      --primary-hover: #1D4ED8;
-      --primary-soft: rgba(37, 99, 235, 0.1);
-      --green: #16A34A;
-      --green-soft: rgba(22, 163, 74, 0.1);
-      --amber: #D97706;
-      --amber-soft: rgba(217, 119, 6, 0.1);
-      --red: #DC2626;
-      --red-soft: rgba(220, 38, 38, 0.1);
-      --shadow-card: 0 14px 32px -22px rgba(15, 23, 42, 0.14);
-    }
-
     * { box-sizing: border-box; }
     body {
-      margin: 0; background-color: var(--bg); color: var(--text);
-      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--workspace);
+      color: #0F172A;
+      -webkit-font-smoothing: antialiased;
     }
-    .card { background-color: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-card); }
-    .surface-alt { background-color: var(--surface-alt); border: 1px solid var(--border); }
-    .sidebar { background-color: var(--sidebar); border-right: 1px solid var(--border); }
+    h1, h2, h3, .font-display { font-family: "Space Grotesk", sans-serif; }
+    .font-mono { font-family: "JetBrains Mono", monospace; }
 
-    .nav-item {
-      display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 10px 12px;
-      border-radius: 12px; font-size: 13px; font-weight: 500; color: var(--muted);
-      cursor: pointer; border: 1px solid transparent; transition: all 0.15s ease;
+    /* Obsidian dot-grid + interactive mouse-follow spotlight glow */
+    .obsidian-hero {
+      position: relative;
+      background-color: var(--obsidian);
+      overflow: hidden;
     }
-    .nav-item:hover { background-color: var(--surface-alt); color: var(--text); }
-    .nav-item.active {
-      background-color: var(--primary-soft); color: var(--primary);
-      border-color: rgba(59, 130, 246, 0.25); font-weight: 600;
+    .obsidian-hero::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image: radial-gradient(rgba(148, 163, 184, 0.16) 1px, transparent 1px);
+      background-size: 24px 24px;
+      pointer-events: none;
+    }
+    .obsidian-spotlight {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(520px circle at var(--mx) var(--my), rgba(16, 185, 129, 0.15), transparent 55%),
+        radial-gradient(640px circle at calc(var(--mx) + 10%) calc(var(--my) + 8%), rgba(59, 130, 246, 0.12), transparent 60%);
+      transition: background 0.06s linear;
     }
 
-    .input-field {
-      width: 100%; background-color: var(--bg-elevated); color: var(--text);
-      border: 1px solid var(--border-strong); border-radius: 10px;
-      padding: 9px 12px; font-size: 13px; outline: none;
+    /* Right panel cool-slate mist + frosted glass card */
+    .auth-right-panel {
+      position: relative;
+      background: linear-gradient(135deg, #E4ECF4 0%, #EDF2F7 55%, #E8EEF5 100%);
+      overflow: hidden;
     }
-    .input-field:focus { border-color: var(--primary); }
+    .auth-right-panel::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image: radial-gradient(rgba(15, 23, 42, 0.06) 1px, transparent 1px);
+      background-size: 24px 24px;
+      pointer-events: none;
+    }
+    .auth-right-panel::after {
+      content: "";
+      position: absolute;
+      left: -120px;
+      top: 15%;
+      width: 340px;
+      height: 460px;
+      background: radial-gradient(circle, rgba(16, 185, 129, 0.12) 0%, rgba(59, 130, 246, 0.08) 45%, transparent 72%);
+      filter: blur(28px);
+      pointer-events: none;
+    }
+    .glass-auth-card {
+      position: relative;
+      z-index: 2;
+      background: rgba(255, 255, 255, 0.80);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.92);
+      box-shadow:
+        0 20px 45px -20px rgba(15, 23, 42, 0.16),
+        0 1px 3px rgba(15, 23, 42, 0.05),
+        inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    }
 
-    .btn-primary {
-      background-color: var(--primary); color: #fff; font-weight: 600;
-      border-radius: 10px; padding: 9px 14px; font-size: 13px; cursor: pointer; border: none;
+    /* Aperture live status dot pulse + radar ping + S light-trace sweep */
+    @keyframes aperturePulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.22); opacity: 0.78; }
     }
-    .btn-primary:hover { background-color: var(--primary-hover); }
+    @keyframes aperturePing {
+      0% { transform: scale(1); opacity: 0.85; }
+      75%, 100% { transform: scale(2.5); opacity: 0; }
+    }
+    @keyframes sTraceSweep {
+      0% { stroke-dashoffset: 132; }
+      100% { stroke-dashoffset: 0; }
+    }
+    .aperture-dot {
+      transform-origin: center;
+      transform-box: fill-box;
+      animation: aperturePulse 2.2s ease-in-out infinite;
+    }
+    .aperture-ping {
+      transform-origin: center;
+      transform-box: fill-box;
+      animation: aperturePing 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
+    }
+    .s-trace {
+      stroke-dasharray: 28 104;
+      animation: sTraceSweep 3s linear infinite;
+    }
 
-    .btn-ghost {
-      background-color: var(--surface-alt); color: var(--text);
-      border: 1px solid var(--border-strong); border-radius: 10px;
-      padding: 8px 12px; font-size: 12px; font-weight: 500; cursor: pointer;
+    /* Sidebar & Workspace cards */
+    .sidebar-obsidian {
+      background-color: var(--obsidian);
+      background-image: radial-gradient(rgba(148, 163, 184, 0.10) 1px, transparent 1px);
+      background-size: 20px 20px;
+      border-right: 1px solid rgba(148, 163, 184, 0.12);
     }
-    .btn-ghost:hover { background-color: var(--surface-hover); }
+    .nav-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 500;
+      color: #94A3B8;
+      border: 1px solid transparent;
+      background: transparent;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .nav-btn:hover {
+      color: #F8FAFC;
+      background: rgba(255, 255, 255, 0.05);
+    }
+    .nav-btn.active {
+      color: #FFFFFF;
+      background: rgba(16, 185, 129, 0.14);
+      border-color: rgba(16, 185, 129, 0.30);
+      font-weight: 600;
+    }
 
-    .pill {
-      display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px;
-      border-radius: 999px; font-size: 11px; font-weight: 600;
+    .ws-card {
+      background: #FFFFFF;
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      border-radius: 14px;
+      box-shadow: 0 8px 24px -18px rgba(15, 23, 42, 0.18);
     }
-    .pill-pending { background: var(--amber-soft); color: var(--amber); }
-    .pill-confirmed { background: var(--red-soft); color: var(--red); }
-    .pill-action { background: var(--primary-soft); color: var(--primary); }
-    .pill-dismissed { background: var(--surface-alt); color: var(--muted); }
-    .pill-ok { background: var(--green-soft); color: var(--green); }
 
-    .filter-tab {
-      padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
-      color: var(--muted); background: var(--surface-alt); border: 1px solid var(--border); cursor: pointer;
+    .seg-group {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: 10px;
+      background: #E2E8F0;
+      border: 1px solid rgba(15, 23, 42, 0.06);
     }
-    .filter-tab.active {
-      background: var(--primary-soft); color: var(--primary); border-color: rgba(59, 130, 246, 0.35);
+    .seg-btn {
+      padding: 6px 12px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #475569;
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      transition: all 0.15s ease;
     }
+    .seg-btn.active {
+      background: #FFFFFF;
+      color: #0F172A;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.10);
+    }
+
+    /* AI HUD corner reticles */
+    .hud-box {
+      position: relative;
+      border: 1.5px solid #10B981;
+      background: rgba(16, 185, 129, 0.08);
+      box-shadow: 0 0 24px rgba(16, 185, 129, 0.25);
+    }
+    .hud-box-red {
+      position: relative;
+      border: 1.5px solid #EF4444;
+      background: rgba(239, 68, 68, 0.08);
+      box-shadow: 0 0 24px rgba(239, 68, 68, 0.22);
+    }
+
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 999px; }
   </style>
 </head>
 <body class="min-h-screen">
-  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-3 rounded-xl text-xs font-semibold shadow-xl"></div>
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 z-[100] hidden px-4 py-3 rounded-xl text-xs font-semibold shadow-2xl border"></div>
 
-  <!-- Auth View -->
-  <div id="authScreen" class="min-h-screen flex items-center justify-center p-6">
-    <div class="card rounded-2xl w-full max-w-md p-7">
-      <div class="flex items-center justify-between mb-6">
+  <!-- ===================================================================== -->
+  <!-- SCREEN 0: AUTHENTICATION (1D — MIDNIGHT PRECISION KITCHEN VISION)     -->
+  <!-- ===================================================================== -->
+  <section id="auth-view" class="min-h-screen grid grid-cols-1 lg:grid-cols-12">
+    <!-- Left Obsidian Hero Panel -->
+    <div id="hero-spotlight-panel" class="obsidian-hero lg:col-span-6 xl:col-span-7 flex flex-col justify-between p-8 lg:p-12 text-slate-100">
+      <div class="obsidian-spotlight"></div>
+
+      <!-- Brand Logo: Aperture S-Mark -->
+      <div class="relative z-10 flex items-center justify-between">
         <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl flex items-center justify-center font-extrabold text-white" style="background: var(--primary);">SQ</div>
+          <svg width="48" height="48" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="SightQA Aperture S-Mark">
+            <defs>
+              <linearGradient id="sHeroGlow" x1="10" y1="8" x2="34" y2="36" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#34D399"/>
+                <stop offset="100%" stop-color="#38BDF8"/>
+              </linearGradient>
+            </defs>
+            <rect x="2" y="2" width="40" height="40" rx="11" fill="#0F172A" stroke="rgba(148,163,184,0.32)" stroke-width="1.5"/>
+            <path d="M8 13V9.5C8 8.67 8.67 8 9.5 8H13M31 8H34.5C35.33 8 36 8.67 36 9.5V13M36 31V34.5C36 35.33 35.33 36 34.5 36H31M13 36H9.5C8.67 36 8 35.33 8 34.5V31" stroke="rgba(16,185,129,0.55)" stroke-width="1.5" stroke-linecap="round"/>
+            <path d="M29 14.5C29 11.6 26.1 9.5 22.5 9.5H19C15.4 9.5 12.5 11.6 12.5 14.5C12.5 17.4 15.4 19.5 19 19.5H25C28.6 19.5 31.5 21.6 31.5 24.5C31.5 27.4 28.6 29.5 25 29.5H15" stroke="#F8FAFC" stroke-width="3.2" stroke-linecap="round"/>
+            <path class="s-trace" d="M29 14.5C29 11.6 26.1 9.5 22.5 9.5H19C15.4 9.5 12.5 11.6 12.5 14.5C12.5 17.4 15.4 19.5 19 19.5H25C28.6 19.5 31.5 21.6 31.5 24.5C31.5 27.4 28.6 29.5 25 29.5H15" stroke="url(#sHeroGlow)" stroke-width="3.2" stroke-linecap="round"/>
+            <circle class="aperture-ping" cx="33" cy="11" r="3.4" fill="#10B981"/>
+            <circle class="aperture-dot" cx="33" cy="11" r="3.4" fill="#10B981"/>
+          </svg>
           <div>
-            <p class="text-lg font-bold tracking-tight leading-none">SightQA</p>
-            <p class="text-xs mt-1" style="color: var(--muted);">Kitchen Gloves Compliance QA</p>
+            <div class="flex items-center gap-2">
+              <span class="font-display text-lg font-bold tracking-tight text-white">SightQA</span>
+              <span class="font-mono text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">v2.4</span>
+            </div>
+            <p class="text-[11px] text-slate-400">Kitchen Vision & Compliance</p>
           </div>
         </div>
-        <button onclick="toggleTheme()" class="btn-ghost">Theme</button>
+        <span class="hidden sm:inline-flex items-center gap-1.5 font-mono text-[11px] text-slate-400 bg-white/5 border border-white/10 px-3 py-1 rounded-full">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+          AI VISION ONLINE
+        </span>
       </div>
 
-      <div class="flex gap-2 mb-5">
-        <button id="tabLogin" onclick="switchAuthMode('login')" class="filter-tab active flex-1">Sign In</button>
-        <button id="tabRegister" onclick="switchAuthMode('register')" class="filter-tab flex-1">Create Account</button>
-      </div>
+      <!-- Hero Copy + Embedded Live Kitchen CCTV Telemetry Card -->
+      <div class="relative z-10 my-10 max-w-xl">
+        <h1 class="font-display text-3xl sm:text-4xl font-bold tracking-tight text-white leading-tight">
+          Automated Kitchen<br/>Safety &amp; Compliance
+        </h1>
+        <p class="mt-3 text-sm sm:text-base text-slate-300 leading-relaxed max-w-lg">
+          Continuous CCTV monitoring and video inspection for multi-site kitchens. Track hygiene, safety, and security compliance in real time with Human-in-the-Loop QA review.
+        </p>
 
-      <form id="authForm" onsubmit="handleAuthSubmit(event)" class="space-y-3">
-        <div id="registerFields" class="hidden space-y-3">
-          <div>
-            <label class="block text-xs font-semibold mb-1" style="color: var(--muted);">Full Name</label>
-            <input id="authFullName" type="text" class="input-field" placeholder="Omar Hamdy" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold mb-1" style="color: var(--muted);">Role (for testing full experience)</label>
-            <select id="authRole" class="input-field">
-              <option value="admin">Admin — Full Access (Cameras, QA, Manager)</option>
-              <option value="qa_reviewer">QA Reviewer — Confirm / Dismiss Inbox</option>
-              <option value="branch_manager">Branch Manager — Log Actions &amp; Export</option>
-            </select>
-          </div>
-        </div>
-        <div>
-          <label class="block text-xs font-semibold mb-1" style="color: var(--muted);">Email</label>
-          <input id="authEmail" type="email" required class="input-field" placeholder="admin@sightqa.ai" />
-        </div>
-        <div>
-          <label class="block text-xs font-semibold mb-1" style="color: var(--muted);">Password</label>
-          <input id="authPassword" type="password" required minlength="8" class="input-field" placeholder="••••••••" />
-        </div>
-        <button type="submit" id="authSubmitBtn" class="btn-primary w-full mt-2">Sign In</button>
-      </form>
-    </div>
-  </div>
+        <!-- Embedded Live CCTV Telemetry Card -->
+        <div class="mt-7 rounded-2xl bg-[#0F172A]/90 border border-slate-700/60 overflow-hidden shadow-2xl">
+          <!-- Camera Viewport -->
+          <div class="relative h-52 sm:h-60 bg-slate-950 overflow-hidden border-b border-slate-800">
+            <!-- Stylized Dark Stainless Kitchen Prep Scene SVG -->
+            <svg viewBox="0 0 640 280" class="w-full h-full object-cover opacity-85" preserveAspectRatio="xMidYMid slice">
+              <defs>
+                <linearGradient id="prepBg" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#0F172A"/>
+                  <stop offset="60%" stop-color="#1E293B"/>
+                  <stop offset="100%" stop-color="#0B1120"/>
+                </linearGradient>
+                <linearGradient id="counterGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#334155"/>
+                  <stop offset="100%" stop-color="#1E293B"/>
+                </linearGradient>
+              </defs>
+              <rect width="640" height="280" fill="url(#prepBg)"/>
+              <!-- Stainless steel wall panels & shelf -->
+              <rect x="0" y="30" width="640" height="1" fill="rgba(148,163,184,0.12)"/>
+              <rect x="40" y="55" width="560" height="8" rx="2" fill="#1E293B" stroke="rgba(148,163,184,0.18)"/>
+              <rect x="80" y="25" width="70" height="30" rx="4" fill="#0F172A" stroke="rgba(148,163,184,0.16)"/>
+              <rect x="170" y="32" width="45" height="23" rx="3" fill="#0F172A" stroke="rgba(148,163,184,0.16)"/>
+              <!-- Prep counter -->
+              <polygon points="0,185 640,170 640,280 0,280" fill="url(#counterGrad)"/>
+              <line x1="0" y1="185" x2="640" y2="170" stroke="rgba(226,232,240,0.22)" stroke-width="1.5"/>
+              <!-- Prep tray & ingredients -->
+              <rect x="215" y="168" width="210" height="65" rx="8" fill="#0F172A" stroke="rgba(148,163,184,0.25)"/>
+              <ellipse cx="320" cy="200" rx="72" ry="22" fill="#1E293B" stroke="rgba(148,163,184,0.2)"/>
+              <!-- Gloved hands silhouette -->
+              <path d="M235 125 C245 148, 255 170, 275 182 C288 189, 298 182, 292 168 L272 128 Z" fill="#CBD5E1" opacity="0.85"/>
+              <path d="M402 122 C392 146, 380 172, 360 183 C347 189, 338 180, 345 166 L368 124 Z" fill="#CBD5E1" opacity="0.85"/>
+              <!-- Subtle scanlines -->
+              <rect width="640" height="280" fill="url(#prepBg)" opacity="0.08"/>
+            </svg>
 
-  <!-- Main App Shell -->
-  <div id="appShell" class="hidden min-h-screen flex flex-col md:flex-row">
-    <aside class="sidebar w-full md:w-64 p-5 flex flex-col justify-between shrink-0">
-      <div>
-        <div class="flex items-center justify-between mb-6">
-          <div class="flex items-center gap-2.5">
-            <div class="w-9 h-9 rounded-xl flex items-center justify-center font-extrabold text-white" style="background: var(--primary);">SQ</div>
-            <div>
-              <p class="text-sm font-bold leading-none">SightQA</p>
-              <p class="text-[11px] mt-1" style="color: var(--muted);">Gloves Hygiene QA</p>
+            <!-- HUD Top Overlay -->
+            <div class="absolute top-3 left-3 right-3 flex items-center justify-between">
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-950/80 border border-slate-700/70 font-mono text-[11px] text-slate-200 backdrop-blur-sm">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                CAM-04 · PREP LINE
+              </span>
+              <span id="hero-utc-clock" class="px-2.5 py-1 rounded-md bg-slate-950/80 border border-slate-700/70 font-mono text-[11px] text-slate-300 backdrop-blur-sm">
+                SYNC 00:00:00 UTC
+              </span>
+            </div>
+
+            <!-- AI Detection Bounding Box -->
+            <div class="hud-box absolute left-[34%] top-[41%] w-[32%] h-[34%] rounded-md">
+              <div class="absolute -top-6 left-0 px-2 py-0.5 rounded bg-emerald-500 text-slate-950 font-mono text-[10px] font-bold tracking-tight whitespace-nowrap shadow">
+                Glove · 98.6%
+              </div>
             </div>
           </div>
-          <button onclick="toggleTheme()" class="btn-ghost text-[11px]">Theme</button>
+
+          <!-- Lower Compliance Strip -->
+          <div class="p-4 bg-[#0D1526]">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                <span class="font-mono text-[11px] font-semibold tracking-wider text-emerald-400">LIVE VERIFICATION</span>
+              </div>
+              <span class="font-mono text-[11px] text-slate-400">MULTI-SITE TELEMETRY</span>
+            </div>
+            <p class="mt-1.5 font-display text-lg font-bold text-white">
+              98.4% Compliance <span class="text-slate-400 font-normal text-sm">· 12 Active Kitchens</span>
+            </p>
+            <div class="mt-3 grid grid-cols-3 gap-2">
+              <div class="rounded-lg bg-slate-900/80 border border-slate-800 px-2.5 py-2">
+                <p class="text-[11px] font-semibold text-slate-200 truncate">GrillCraft #104</p>
+                <p class="font-mono text-[11px] text-emerald-400 mt-0.5">99.1% Compliant</p>
+              </div>
+              <div class="rounded-lg bg-slate-900/80 border border-slate-800 px-2.5 py-2">
+                <p class="text-[11px] font-semibold text-slate-200 truncate">GrillCraft #112</p>
+                <p class="font-mono text-[11px] text-emerald-400 mt-0.5">97.8% Compliant</p>
+              </div>
+              <div class="rounded-lg bg-slate-900/80 border border-slate-800 px-2.5 py-2">
+                <p class="text-[11px] font-semibold text-slate-200 truncate">GrillCraft #118</p>
+                <p class="font-mono text-[11px] text-emerald-400 mt-0.5">98.2% Compliant</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="relative z-10 flex items-center justify-between text-xs text-slate-500">
+        <span>SightQA Vision Pipeline · YOLOv8-World gRPC</span>
+        <span class="font-mono">RTSP + Video Audits</span>
+      </div>
+    </div>
+
+    <!-- Right Soft Cool-Slate Panel + Frosted Glass Auth Card -->
+    <div class="auth-right-panel lg:col-span-6 xl:col-span-5 flex items-center justify-center p-6 sm:p-10">
+      <div class="glass-auth-card w-full max-w-md rounded-2xl p-6 sm:p-8">
+        <!-- Segmented Tabs -->
+        <div class="grid grid-cols-2 p-1 rounded-xl bg-slate-200/80 border border-slate-300/60">
+          <button id="tab-login" onclick="setAuthTab('login')" class="py-2 text-xs font-semibold rounded-lg bg-white text-slate-900 shadow-sm transition">
+            Sign In
+          </button>
+          <button id="tab-register" onclick="setAuthTab('register')" class="py-2 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition">
+            Create Account
+          </button>
         </div>
 
+        <!-- Login Form (NO Role selector!) -->
+        <form id="login-form" class="mt-6 space-y-4">
+          <div>
+            <h2 class="font-display text-xl font-bold text-slate-900">Sign in to your shift</h2>
+            <p class="text-xs text-slate-500 mt-1">Access the QA Triage Inbox, live cameras, and video audits.</p>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Email</label>
+            <input id="login-email" type="email" required placeholder="m.vance@grillcraft-qa.io"
+              class="w-full rounded-xl bg-white/90 border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Password</label>
+            <div class="relative">
+              <input id="login-password" type="password" required placeholder="••••••••"
+                class="w-full rounded-xl bg-white/90 border border-slate-300 px-3.5 py-2.5 pr-10 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20" />
+              <button type="button" onclick="togglePassword('login-password')" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 text-xs font-medium">
+                Show
+              </button>
+            </div>
+          </div>
+
+          <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-[#0B1120] hover:bg-slate-800 text-white text-sm font-semibold shadow-lg shadow-slate-900/15 transition flex items-center justify-center gap-2">
+            <span>Sign In to SightQA</span>
+            <span>→</span>
+          </button>
+        </form>
+
+        <!-- Register Form (Role selector lives ONLY here) -->
+        <form id="register-form" class="mt-6 space-y-4 hidden">
+          <div>
+            <h2 class="font-display text-xl font-bold text-slate-900">Create your account</h2>
+            <p class="text-xs text-slate-500 mt-1">Register your shift role to manage kitchens or review alerts.</p>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Full Name</label>
+            <input id="reg-name" type="text" required minlength="2" placeholder="Omar Hamdy"
+              class="w-full rounded-xl bg-white/90 border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Email</label>
+            <input id="reg-email" type="email" required placeholder="omar@sightqa.ai"
+              class="w-full rounded-xl bg-white/90 border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Password (min 8 chars)</label>
+            <div class="relative">
+              <input id="reg-password" type="password" required minlength="8" placeholder="••••••••"
+                class="w-full rounded-xl bg-white/90 border border-slate-300 px-3.5 py-2.5 pr-10 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20" />
+              <button type="button" onclick="togglePassword('reg-password')" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 text-xs font-medium">
+                Show
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Role</label>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" data-role="admin" onclick="selectRole('admin')" class="role-pill py-2 px-2 rounded-xl text-xs font-semibold border border-slate-300 bg-white text-slate-600 hover:border-slate-400 transition">
+                Admin
+              </button>
+              <button type="button" data-role="qa_reviewer" onclick="selectRole('qa_reviewer')" class="role-pill py-2 px-2 rounded-xl text-xs font-semibold border-2 border-[#0B1120] bg-slate-900/5 text-slate-900 transition">
+                QA Reviewer
+              </button>
+              <button type="button" data-role="branch_manager" onclick="selectRole('branch_manager')" class="role-pill py-2 px-2 rounded-xl text-xs font-semibold border border-slate-300 bg-white text-slate-600 hover:border-slate-400 transition">
+                Branch Manager
+              </button>
+            </div>
+            <input type="hidden" id="reg-role" value="qa_reviewer" />
+          </div>
+
+          <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold shadow-lg shadow-emerald-600/20 transition flex items-center justify-center gap-2">
+            <span>Create Account</span>
+            <span>→</span>
+          </button>
+        </form>
+
+        <p id="auth-error" class="mt-4 text-xs font-medium text-red-600 hidden bg-red-50 border border-red-200 rounded-lg px-3 py-2"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- AUTHENTICATED APPLICATION SHELL                                       -->
+  <!-- ===================================================================== -->
+  <section id="app-view" class="hidden min-h-screen flex flex-col lg:flex-row">
+    <!-- Persistent Obsidian Navy Sidebar -->
+    <aside class="sidebar-obsidian w-full lg:w-64 shrink-0 flex flex-col justify-between p-4 text-slate-200">
+      <div>
+        <!-- Brand -->
+        <div class="flex items-center justify-between px-2 py-2 mb-5">
+          <div class="flex items-center gap-2.5">
+            <svg width="44" height="44" viewBox="0 0 44 44" fill="none">
+              <defs>
+                <linearGradient id="sSideGlow" x1="10" y1="8" x2="34" y2="36" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#34D399"/>
+                  <stop offset="100%" stop-color="#38BDF8"/>
+                </linearGradient>
+              </defs>
+              <rect x="2" y="2" width="40" height="40" rx="11" fill="#0F172A" stroke="rgba(148,163,184,0.32)" stroke-width="1.5"/>
+              <path d="M8 13V9.5C8 8.67 8.67 8 9.5 8H13M31 8H34.5C35.33 8 36 8.67 36 9.5V13M36 31V34.5C36 35.33 35.33 36 34.5 36H31M13 36H9.5C8.67 36 8 35.33 8 34.5V31" stroke="rgba(16,185,129,0.55)" stroke-width="1.5" stroke-linecap="round"/>
+              <path d="M29 14.5C29 11.6 26.1 9.5 22.5 9.5H19C15.4 9.5 12.5 11.6 12.5 14.5C12.5 17.4 15.4 19.5 19 19.5H25C28.6 19.5 31.5 21.6 31.5 24.5C31.5 27.4 28.6 29.5 25 29.5H15" stroke="#F8FAFC" stroke-width="3.2" stroke-linecap="round"/>
+              <path class="s-trace" d="M29 14.5C29 11.6 26.1 9.5 22.5 9.5H19C15.4 9.5 12.5 11.6 12.5 14.5C12.5 17.4 15.4 19.5 19 19.5H25C28.6 19.5 31.5 21.6 31.5 24.5C31.5 27.4 28.6 29.5 25 29.5H15" stroke="url(#sSideGlow)" stroke-width="3.2" stroke-linecap="round"/>
+              <circle class="aperture-ping" cx="33" cy="11" r="3.4" fill="#10B981"/>
+              <circle class="aperture-dot" cx="33" cy="11" r="3.4" fill="#10B981"/>
+            </svg>
+            <div>
+              <span class="font-display text-base font-bold text-white tracking-tight">SightQA</span>
+              <span class="block text-[10px] font-mono text-emerald-400">SAFETY &amp; HYGIENE QA</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4 Primary Nav Items -->
         <nav class="space-y-1.5">
-          <button id="navInbox" onclick="switchView('inbox')" class="nav-item active">
-            <span>Violations Inbox</span>
+          <button id="nav-dashboard" onclick="navigate('dashboard')" class="nav-btn active">
+            <span class="flex items-center gap-2.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+              <span>Dashboard</span>
+            </span>
           </button>
-          <button id="navCameras" onclick="switchView('cameras')" class="nav-item">
-            <span>Kitchens &amp; Cameras</span>
+
+          <button id="nav-triage" onclick="navigate('triage')" class="nav-btn">
+            <span class="flex items-center gap-2.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4"/><path d="M21 12c0 4.97-4.03 9-9 9s-9-4.03-9-9 4.03-9 9-9 9 4.03 9 9z"/></svg>
+              <span>QA Triage Inbox</span>
+            </span>
+            <span id="nav-pending-badge" class="font-mono text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">0</span>
           </button>
-          <button id="navClips" onclick="switchView('clips')" class="nav-item">
-            <span>Clip Upload &amp; Jobs</span>
+
+          <button id="nav-cameras" onclick="navigate('cameras')" class="nav-btn">
+            <span class="flex items-center gap-2.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+              <span>Cameras &amp; Audits</span>
+            </span>
           </button>
-          <button id="navErrors" onclick="switchView('errors')" class="nav-item">
-            <span>System Health &amp; Errors</span>
-            <span id="errorBadge" class="hidden pill pill-confirmed">0</span>
+
+          <button id="nav-channels" onclick="navigate('channels')" class="nav-btn">
+            <span class="flex items-center gap-2.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+              <span>Alert Channels</span>
+            </span>
+          </button>
+
+          <button id="nav-simulator" onclick="navigate('simulator')" class="nav-btn">
+            <span class="flex items-center gap-2.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              <span>Stream Simulator</span>
+            </span>
+            <span class="font-mono text-[9px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30">TESTING</span>
           </button>
         </nav>
       </div>
 
-      <div class="surface-alt rounded-xl p-3.5 mt-6">
-        <p id="userNameLabel" class="text-xs font-bold truncate">—</p>
-        <div class="flex items-center justify-between mt-1.5">
-          <span id="userRoleBadge" class="pill pill-action">—</span>
-          <button onclick="logout()" class="text-xs font-semibold cursor-pointer" style="color: var(--red); background: none; border: none;">Sign Out</button>
-        </div>
+      <!-- Profile Footer (opens Profile & Settings) -->
+      <div class="mt-6 pt-4 border-t border-slate-800 space-y-2">
+        <button id="nav-profile" onclick="navigate('profile')" class="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-white/5 transition text-left border border-transparent">
+          <div id="sidebar-avatar" class="w-9 h-9 rounded-lg bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 font-display font-bold text-xs flex items-center justify-center shrink-0">
+            QA
+          </div>
+          <div class="min-w-0 flex-1">
+            <p id="sidebar-user-name" class="text-xs font-semibold text-white truncate">Loading...</p>
+            <p id="sidebar-user-role" class="font-mono text-[10px] text-slate-400 uppercase truncate">role</p>
+          </div>
+          <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
       </div>
     </aside>
 
-    <main class="flex-1 p-5 md:p-8 max-w-6xl w-full mx-auto space-y-6">
-      <!-- VIEW 1: VIOLATIONS INBOX -->
-      <section id="viewInbox" class="space-y-6">
-        <div class="flex flex-wrap items-center justify-between gap-3">
+    <!-- Main Workspace Area -->
+    <main class="flex-1 min-w-0 p-5 lg:p-8 space-y-6 overflow-y-auto">
+      <!-- ================================================================= -->
+      <!-- PAGE 1: DASHBOARD OVERVIEW & HISTORY (2A)                         -->
+      <!-- ================================================================= -->
+      <div id="page-dashboard" class="space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 class="text-xl font-bold">Violations Inbox</h1>
-            <p class="text-xs mt-1" style="color: var(--muted);">Human-in-the-Loop QA review for Bare Hand (no_gloves) detections</p>
+            <h1 class="font-display text-2xl font-bold text-slate-900">Dashboard Overview</h1>
+            <p class="text-xs text-slate-500 mt-0.5">Multi-site safety analytics, past audits, and live camera sessions.</p>
           </div>
-          <div class="flex flex-wrap gap-2">
-            <button onclick="loadViolations()" class="btn-ghost">Refresh</button>
-            <button onclick="exportViolations('csv')" class="btn-ghost">Export CSV</button>
-            <button onclick="exportViolations('json')" class="btn-ghost">Export JSON</button>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div class="card rounded-2xl p-4">
-            <p class="text-xs font-medium" style="color: var(--muted);">Total Violations</p>
-            <p id="statTotal" class="text-2xl font-extrabold mt-1">0</p>
-          </div>
-          <div class="card rounded-2xl p-4">
-            <p class="text-xs font-medium" style="color: var(--muted);">Pending QA Review</p>
-            <p id="statPending" class="text-2xl font-extrabold mt-1" style="color: var(--amber);">0</p>
-          </div>
-          <div class="card rounded-2xl p-4">
-            <p class="text-xs font-medium" style="color: var(--muted);">Confirmed / Actioned</p>
-            <p id="statConfirmed" class="text-2xl font-extrabold mt-1" style="color: var(--red);">0</p>
-          </div>
-          <div class="card rounded-2xl p-4">
-            <p class="text-xs font-medium" style="color: var(--muted);">QA Confirmation Rate</p>
-            <p id="statRate" class="text-2xl font-extrabold mt-1" style="color: var(--green);">0%</p>
-          </div>
-        </div>
-
-        <div class="flex flex-wrap gap-2">
-          <button class="filter-tab active" data-status="all" onclick="setStatusFilter('all', this)">All</button>
-          <button class="filter-tab" data-status="pending_review" onclick="setStatusFilter('pending_review', this)">Pending Review</button>
-          <button class="filter-tab" data-status="confirmed" onclick="setStatusFilter('confirmed', this)">Confirmed</button>
-          <button class="filter-tab" data-status="action_logged" onclick="setStatusFilter('action_logged', this)">Action Logged</button>
-          <button class="filter-tab" data-status="dismissed" onclick="setStatusFilter('dismissed', this)">Dismissed</button>
-        </div>
-
-        <div id="violationsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
-      </section>
-
-      <!-- VIEW 2: KITCHENS & CAMERAS -->
-      <section id="viewCameras" class="hidden space-y-6">
-        <div>
-          <h1 class="text-xl font-bold">Kitchens, Cameras &amp; Alert Channels</h1>
-          <p class="text-xs mt-1" style="color: var(--muted);">Configure RTSP sources, gloves monitoring (`no_gloves`), Shadow Mode, and notification channels</p>
-        </div>
-
-        <div id="adminCameraCard" class="hidden card rounded-2xl p-5">
-          <h2 class="text-sm font-bold mb-3">Register Kitchen Camera</h2>
-          <form onsubmit="handleCreateCamera(event)" class="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <input id="camName" type="text" required class="input-field" placeholder="Kitchen 1 - Prep" />
-            <input id="camBranch" type="text" required class="input-field" placeholder="Branch (e.g. Nasr City)" />
-            <input id="camRtsp" type="text" required class="input-field" placeholder="rtsp://user:pass@host:554/stream1" />
-            <input id="camChannel" type="text" class="input-field" placeholder="Alert Channel (Webhook URL or Telegram @channel / chat_id)" />
-            <div class="md:col-span-2 flex flex-wrap items-center justify-between gap-3 pt-1">
-              <label class="flex items-center gap-2 text-xs font-medium cursor-pointer">
-                <input id="camShadow" type="checkbox" checked />
-                <span>Start in Shadow Mode (suppress live manager alerts during pilot calibration)</span>
-              </label>
-              <button type="submit" class="btn-primary">Register Camera</button>
+          <div class="flex flex-wrap items-center gap-3">
+            <div class="seg-group" id="dash-timeframe-group">
+              <button class="seg-btn" data-tf="1" onclick="setDashboardTimeframe(1)">Today</button>
+              <button class="seg-btn" data-tf="2" onclick="setDashboardTimeframe(2)">Last 2 Days</button>
+              <button class="seg-btn" data-tf="7" onclick="setDashboardTimeframe(7)">Last 7 Days</button>
+              <button class="seg-btn active" data-tf="30" onclick="setDashboardTimeframe(30)">Last 30 Days</button>
             </div>
-          </form>
+            <button onclick="navigate('cameras', { tab: 'uploads' })" class="px-4 py-2 rounded-xl bg-[#0B1120] hover:bg-slate-800 text-white text-xs font-semibold shadow-sm transition">
+              + New Audit
+            </button>
+          </div>
         </div>
 
-        <div id="camerasList" class="space-y-3"></div>
-      </section>
+        <!-- 4 KPI Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <div class="ws-card p-5">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Confirmation Rate</p>
+            <p id="kpi-compliance" class="font-display text-2xl font-bold text-slate-900 mt-1.5">—</p>
+            <p class="text-xs text-emerald-600 font-medium mt-1">QA verified ratio</p>
+          </div>
+          <div class="ws-card p-5">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Active Cameras</p>
+            <p id="kpi-cameras" class="font-display text-2xl font-bold text-slate-900 mt-1.5">0 / 0</p>
+            <p class="text-xs text-slate-500 mt-1">Isolated restaurant feeds</p>
+          </div>
+          <div class="ws-card p-5">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Pending Alerts</p>
+            <p id="kpi-pending" class="font-display text-2xl font-bold text-amber-600 mt-1.5">0</p>
+            <p class="text-xs text-slate-500 mt-1">Awaiting QA review</p>
+          </div>
+          <div class="ws-card p-5">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Video Audits</p>
+            <p id="kpi-jobs" class="font-display text-2xl font-bold text-slate-900 mt-1.5">0</p>
+            <p class="text-xs text-slate-500 mt-1">Within selected window</p>
+          </div>
+        </div>
 
-      <!-- VIEW 3: CLIP UPLOAD & JOBS -->
-      <section id="viewClips" class="hidden space-y-6">
-        <div class="flex flex-wrap items-center justify-between gap-3">
+        <!-- Analytics Row -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="ws-card lg:col-span-8 p-5">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h3 class="font-display text-sm font-bold text-slate-900">Alerts &amp; Audits Trend</h3>
+                <p id="chart-subtitle" class="text-xs text-slate-500">Activity over the last 30 days</p>
+              </div>
+              <span class="font-mono text-[11px] text-slate-500 bg-slate-100 px-2.5 py-1 rounded-md">LIVE DB</span>
+            </div>
+            <div id="dash-trend-chart" class="h-48 w-full"></div>
+          </div>
+
+          <div class="ws-card lg:col-span-4 p-5 flex flex-col justify-between">
+            <div>
+              <h3 class="font-display text-sm font-bold text-slate-900">Top Cameras by Alerts</h3>
+              <p class="text-xs text-slate-500 mb-4">Click any camera to open its isolated workspace</p>
+              <div id="dash-top-cameras" class="space-y-3"></div>
+            </div>
+            <button onclick="navigate('cameras')" class="mt-4 w-full py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">
+              View All Cameras →
+            </button>
+          </div>
+        </div>
+
+        <!-- Recent Activity & Camera Sessions (Transactions-style History) -->
+        <div class="ws-card overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="font-display text-sm font-bold text-slate-900">Recent Activity &amp; Camera Sessions</h3>
+              <p class="text-xs text-slate-500">Registered cameras and uploaded video audits with creation timestamps</p>
+            </div>
+            <button onclick="refreshAll()" class="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700">
+              Refresh
+            </button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 text-slate-500 font-semibold uppercase tracking-wider text-[10px]">
+                <tr>
+                  <th class="px-5 py-3">Session / Source</th>
+                  <th class="px-5 py-3">Branch / Context</th>
+                  <th class="px-5 py-3">Type</th>
+                  <th class="px-5 py-3">Created At</th>
+                  <th class="px-5 py-3">Status</th>
+                  <th class="px-5 py-3">Alerts</th>
+                  <th class="px-5 py-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="dash-history-rows" class="divide-y divide-slate-100 text-slate-700"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================================================================= -->
+      <!-- PAGE 2: QA TRIAGE INBOX (2B)                                      -->
+      <!-- ================================================================= -->
+      <div id="page-triage" class="hidden space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-center gap-3">
+            <button id="triage-back-btn" onclick="returnToCameraFromTriage()" class="hidden px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700">
+              ← Back to Camera
+            </button>
+            <div>
+              <h1 class="font-display text-2xl font-bold text-slate-900">QA Triage Inbox</h1>
+              <p class="text-xs text-slate-500 mt-0.5">Verify AI-detected compliance events and log escalation notes.</p>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="triage-tf-filter" onchange="renderTriage()" class="rounded-xl bg-white border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700">
+              <option value="30">Last 30 Days</option>
+              <option value="7">Last 7 Days</option>
+              <option value="2">Last 2 Days</option>
+              <option value="1">Today</option>
+              <option value="all">All Time</option>
+            </select>
+            <select id="triage-camera-filter" onchange="renderTriage()" class="rounded-xl bg-white border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700">
+              <option value="">All Cameras</option>
+            </select>
+            <button onclick="exportViolationsCSV()" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700">
+              Export CSV
+            </button>
+          </div>
+        </div>
+
+        <!-- Status Tabs -->
+        <div class="seg-group" id="triage-status-tabs">
+          <button class="seg-btn active" data-st="pending_review" onclick="setTriageStatus('pending_review')">Pending</button>
+          <button class="seg-btn" data-st="confirmed" onclick="setTriageStatus('confirmed')">Confirmed</button>
+          <button class="seg-btn" data-st="dismissed" onclick="setTriageStatus('dismissed')">Dismissed</button>
+          <button class="seg-btn" data-st="all" onclick="setTriageStatus('all')">All</button>
+        </div>
+
+        <!-- Split Pane -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div id="triage-list" class="lg:col-span-5 space-y-2.5 max-h-[660px] overflow-y-auto pr-1"></div>
+          <div id="triage-inspector" class="ws-card lg:col-span-7 p-6"></div>
+        </div>
+      </div>
+
+      <!-- ================================================================= -->
+      <!-- PAGE 3: CAMERAS DIRECTORY & VIDEO AUDITS (2C + 2G)                -->
+      <!-- ================================================================= -->
+      <div id="page-cameras" class="hidden space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 class="text-xl font-bold">Clip Upload &amp; Audit Jobs</h1>
-            <p class="text-xs mt-1" style="color: var(--muted);">Upload recorded `.mp4` clips to RabbitMQ (`202 Accepted`) with live status polling</p>
+            <h1 class="font-display text-2xl font-bold text-slate-900">Cameras &amp; Video Audits</h1>
+            <p class="text-xs text-slate-500 mt-0.5">All live cameras and uploaded video audits stacked in one unified list.</p>
           </div>
-          <button onclick="loadJobs()" class="btn-ghost">Refresh</button>
+          <button onclick="openAddCameraDrawer()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-sm transition">
+            + Add Camera
+          </button>
         </div>
 
-        <div class="card rounded-2xl p-5">
-          <form onsubmit="handleClipUpload(event)" class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+        <!-- Always-visible Upload Video Card -->
+        <form id="upload-form" class="ws-card p-6 space-y-4">
+          <div class="flex items-center justify-between">
             <div>
-              <label class="block text-xs font-semibold mb-1" style="color: var(--muted);">Audit Title</label>
-              <input id="jobTitle" type="text" required minlength="3" class="input-field" placeholder="Morning Prep Audit" />
+              <h3 class="font-display text-base font-bold text-slate-900">Upload Video for AI Audit</h3>
+              <p class="text-xs text-slate-500">MP4, MOV, AVI, or MKV · Automatically queued to RabbitMQ &amp; YOLOv8-World</p>
+            </div>
+            <span class="font-mono text-[11px] px-2.5 py-1 rounded-md bg-slate-100 text-slate-600">ASYNC WORKER</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Audit Title</label>
+              <input id="upload-title" type="text" required minlength="3" placeholder="Morning Prep Shift — Branch #104"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-slate-900" />
             </div>
             <div>
-              <label class="block text-xs font-semibold mb-1" style="color: var(--muted);">Camera (Optional)</label>
-              <select id="jobCameraSelect" class="input-field">
-                <option value="">Auto (Clip Uploads Camera)</option>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Assign to Camera (Optional)</label>
+              <select id="upload-camera-id" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-slate-900 bg-white">
+                <option value="">Unassigned / General Clip</option>
               </select>
             </div>
             <div>
-              <label class="block text-xs font-semibold mb-1" style="color: var(--muted);">Video File (.mp4)</label>
-              <input id="jobFile" type="file" accept=".mp4,.avi,.mov,.mkv" required class="input-field" />
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Video File</label>
+              <input id="upload-file" type="file" accept=".mp4,.avi,.mov,.mkv,video/*" required
+                class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs text-slate-700 bg-slate-50" />
             </div>
-            <button type="submit" class="btn-primary">Upload &amp; Analyze</button>
-          </form>
+          </div>
+          <div class="flex items-center justify-between gap-3">
+            <p class="text-[11px] text-slate-500">Processing status updates automatically every 3 seconds.</p>
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#0B1120] hover:bg-slate-800 text-white text-xs font-semibold transition">
+              Upload &amp; Run Audit →
+            </button>
+          </div>
+        </form>
+
+        <!-- Unified Stacked List: Live Cameras + Uploaded Video Audits -->
+        <div class="ws-card overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+            <div>
+              <h3 class="font-display text-sm font-bold text-slate-900">All Cameras &amp; Video Audits</h3>
+              <p class="text-xs text-slate-500">Every live camera and uploaded clip appears here as a stacked row</p>
+            </div>
+            <button onclick="refreshAll()" class="text-xs font-semibold text-slate-600 hover:text-slate-900">Refresh</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 text-slate-500 uppercase text-[10px] font-semibold">
+                <tr>
+                  <th class="px-5 py-3">Source / Title</th>
+                  <th class="px-5 py-3">Branch / Camera</th>
+                  <th class="px-5 py-3">Type</th>
+                  <th class="px-5 py-3">Created At</th>
+                  <th class="px-5 py-3">Status</th>
+                  <th class="px-5 py-3">Alerts</th>
+                  <th class="px-5 py-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="unified-cameras-audits-rows" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================================================================= -->
+      <!-- PAGE 3B: ISOLATED CAMERA WORKSPACE (2F)                           -->
+      <!-- ================================================================= -->
+      <div id="page-camera-detail" class="hidden space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-center gap-3">
+            <button onclick="navigate('cameras')" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700">
+              ← Cameras
+            </button>
+            <div>
+              <div class="flex items-center gap-2.5">
+                <h1 id="cam-detail-title" class="font-display text-xl font-bold text-slate-900">Camera</h1>
+                <span id="cam-detail-branch" class="px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[11px] font-semibold"></span>
+                <span id="cam-detail-status-pill" class="px-2.5 py-0.5 rounded-full font-mono text-[10px] font-bold"></span>
+              </div>
+              <p id="cam-detail-rtsp" class="font-mono text-[11px] text-slate-500 mt-0.5"></p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <div class="seg-group" id="cam-tf-group">
+              <button class="seg-btn" data-tf="1" onclick="setCameraTimeframe(1)">Today</button>
+              <button class="seg-btn" data-tf="2" onclick="setCameraTimeframe(2)">2D</button>
+              <button class="seg-btn" data-tf="7" onclick="setCameraTimeframe(7)">7D</button>
+              <button class="seg-btn active" data-tf="30" onclick="setCameraTimeframe(30)">30D</button>
+            </div>
+            <button onclick="exportCurrentCameraCSV()" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700">
+              Export CSV
+            </button>
+            <button onclick="deleteCamera(state.selectedCameraId)" class="px-3.5 py-2 rounded-xl bg-red-50 border border-red-200 hover:bg-red-100 text-xs font-semibold text-red-700 transition">
+              Delete Camera
+            </button>
+            <button onclick="uploadForCurrentCamera()" class="px-4 py-2 rounded-xl bg-[#0B1120] hover:bg-slate-800 text-white text-xs font-semibold">
+              + Upload Clip
+            </button>
+          </div>
         </div>
 
-        <div id="jobsList" class="space-y-2.5"></div>
-      </section>
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <!-- Left 60%: Live HUD + Camera-Only KPIs -->
+          <div class="lg:col-span-7 space-y-5">
+            <div class="rounded-2xl bg-[#0B1120] border border-slate-800 overflow-hidden shadow-xl">
+              <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between text-xs">
+                <span class="font-mono text-emerald-400 flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                  <span id="cam-hud-label">CAM · ISOLATED STREAM</span>
+                </span>
+                <span class="font-mono text-[11px] text-slate-400">YOLOv8-World · gRPC</span>
+              </div>
+              <div id="cam-hud-viewport" class="relative h-72 sm:h-80 bg-slate-950 flex items-center justify-center overflow-hidden"></div>
+            </div>
 
-      <!-- VIEW 4: SYSTEM HEALTH & ERRORS -->
-      <section id="viewErrors" class="hidden space-y-6">
-        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="ws-card p-5">
+              <h3 class="font-display text-sm font-bold text-slate-900 mb-3">Isolated Camera Telemetry</h3>
+              <div id="cam-detail-kpis" class="grid grid-cols-3 gap-3"></div>
+            </div>
+          </div>
+
+          <!-- Right 40%: Camera-Only Alerts & Audits -->
+          <div class="ws-card lg:col-span-5 p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="font-display text-sm font-bold text-slate-900">Camera Alerts &amp; Activity</h3>
+                <p class="text-xs text-slate-500">Strictly scoped to this camera</p>
+              </div>
+              <span id="cam-detail-alert-count" class="font-mono text-xs px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 font-semibold">0</span>
+            </div>
+            <div id="cam-detail-alerts" class="space-y-3 max-h-[540px] overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================================================================= -->
+      <!-- PAGE 4: ALERT CHANNELS & RULES (2D)                               -->
+      <!-- ================================================================= -->
+      <div id="page-channels" class="hidden space-y-6">
+        <div>
+          <h1 class="font-display text-2xl font-bold text-slate-900">Alert Channels &amp; Safety Rules</h1>
+          <p class="text-xs text-slate-500 mt-0.5">Configure where confirmed hygiene alerts are dispatched per camera.</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="ws-card lg:col-span-7 p-6 space-y-5">
+            <h3 class="font-display text-base font-bold text-slate-900">Per-Camera Notification Channel</h3>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1.5">Select Camera</label>
+              <select id="channel-camera-select" onchange="loadSelectedCameraChannel()" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-semibold bg-white text-slate-900"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1.5">Telegram Chat ID or Webhook URL</label>
+              <input id="channel-url-input" type="text" placeholder="telegram://-1001234567890 or https://hooks.slack.com/..."
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-mono text-slate-900" />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <label class="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
+                <input id="channel-active-chk" type="checkbox" class="rounded text-emerald-600" />
+                <span class="text-xs font-semibold text-slate-800">Camera Monitoring Active</span>
+              </label>
+              <label class="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
+                <input id="channel-shadow-chk" type="checkbox" class="rounded text-emerald-600" />
+                <span class="text-xs font-semibold text-slate-800">Shadow Mode (QA Verify First)</span>
+              </label>
+            </div>
+            <div class="flex items-center gap-3">
+              <button onclick="saveCameraChannel()" class="px-5 py-2.5 rounded-xl bg-[#0B1120] hover:bg-slate-800 text-white text-xs font-semibold transition">
+                Save Channel Settings
+              </button>
+              <span class="text-[11px] text-slate-500">Requires Admin role</span>
+            </div>
+          </div>
+
+          <div class="ws-card lg:col-span-5 p-6 space-y-4">
+            <h3 class="font-display text-base font-bold text-slate-900">Active AI Safety Modules</h3>
+            <p class="text-xs text-slate-500">SightQA runs modular vision rules that expand as your model evolves.</p>
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between p-3.5 rounded-xl border border-emerald-200 bg-emerald-50/60">
+                <div>
+                  <p class="text-xs font-bold text-slate-900">Gloves &amp; Bare Hand (`no_gloves`)</p>
+                  <p class="text-[11px] text-slate-600">Real-time prep-line hand hygiene check</p>
+                </div>
+                <span class="font-mono text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-600 text-white">ACTIVE</span>
+              </div>
+              <div class="flex items-center justify-between p-3.5 rounded-xl border border-slate-200 bg-slate-50">
+                <div>
+                  <p class="text-xs font-semibold text-slate-700">Hairnet &amp; Apron PPE</p>
+                  <p class="text-[11px] text-slate-500">Uniform &amp; headcover compliance</p>
+                </div>
+                <span class="font-mono text-[10px] px-2.5 py-1 rounded-full bg-slate-200 text-slate-600">ROADMAP</span>
+              </div>
+              <div class="flex items-center justify-between p-3.5 rounded-xl border border-slate-200 bg-slate-50">
+                <div>
+                  <p class="text-xs font-semibold text-slate-700">Restricted Zone &amp; Security</p>
+                  <p class="text-[11px] text-slate-500">After-hours &amp; perimeter alerts</p>
+                </div>
+                <span class="font-mono text-[10px] px-2.5 py-1 rounded-full bg-slate-200 text-slate-600">ROADMAP</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================================================================= -->
+      <!-- PAGE 4B: STREAM SIMULATOR (TESTING)                               -->
+      <!-- ================================================================= -->
+      <div id="page-simulator" class="hidden space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 class="text-xl font-bold">System Health &amp; Error Console</h1>
-            <p class="text-xs mt-1" style="color: var(--muted);">Live service readiness (`PostgreSQL`, `Redis`), failed jobs, and API error trace log</p>
-          </div>
-          <div class="flex gap-2">
-            <button onclick="loadHealth()" class="btn-ghost">Check Health</button>
-            <button onclick="clearErrorLog()" class="btn-ghost">Clear Log</button>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div class="card rounded-2xl p-4">
-            <p class="text-xs font-medium" style="color: var(--muted);">API Status</p>
-            <p id="healthApi" class="text-lg font-bold mt-1">—</p>
-          </div>
-          <div class="card rounded-2xl p-4">
-            <p class="text-xs font-medium" style="color: var(--muted);">PostgreSQL</p>
-            <p id="healthDb" class="text-lg font-bold mt-1">—</p>
-          </div>
-          <div class="card rounded-2xl p-4">
-            <p class="text-xs font-medium" style="color: var(--muted);">Redis Cache &amp; Locks</p>
-            <p id="healthRedis" class="text-lg font-bold mt-1">—</p>
+            <div class="flex items-center gap-2.5">
+              <h1 class="font-display text-2xl font-bold text-slate-900">Stream Simulator</h1>
+              <span class="font-mono text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-700 border border-sky-200">TESTING</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">Publish a sample or uploaded MP4 video as a live 24/7 RTSP camera feed on MediaMTX, then copy the link into Add Camera.</p>
           </div>
         </div>
 
-        <div class="card rounded-2xl p-5 space-y-3">
-          <h2 class="text-sm font-bold">Error &amp; System Event Log</h2>
-          <div id="errorLogList" class="space-y-2 text-xs"></div>
+        <form id="sim-form" class="ws-card p-6 space-y-4">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1.5">Stream Name (Optional)</label>
+              <input id="sim-name-input" type="text" placeholder="kitchen1 (auto if empty)"
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-mono text-slate-900" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1.5">Built-in Sample Video</label>
+              <select id="sim-sample-select" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs bg-white text-slate-900">
+                <option value="sightqa_gloves_demo.mp4">sightqa_gloves_demo.mp4</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1.5">Or Upload Custom MP4</label>
+              <input id="sim-file-input" type="file" accept=".mp4,.mov,.avi,.mkv,video/*"
+                class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs text-slate-700 bg-slate-50" />
+            </div>
+          </div>
+          <div class="flex items-center justify-between gap-3">
+            <p class="text-[11px] text-slate-500">Generates a real <code class="font-mono bg-slate-100 px-1.5 py-0.5 rounded">rtsp://mediamtx:8554/...</code> stream with live HLS preview.</p>
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#0B1120] hover:bg-slate-800 text-white text-xs font-semibold transition">
+              Generate Live RTSP Link →
+            </button>
+          </div>
+        </form>
+
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="font-display text-sm font-bold text-slate-900">Active Simulated Streams</h3>
+            <button onclick="loadSimulator()" class="text-xs font-semibold text-slate-600 hover:text-slate-900">Refresh</button>
+          </div>
+          <div id="sim-streams-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
         </div>
-      </section>
+      </div>
+
+      <!-- ================================================================= -->
+      <!-- PAGE 5: PROFILE & ACCOUNT SETTINGS (2E)                           -->
+      <!-- ================================================================= -->
+      <div id="page-profile" class="hidden max-w-3xl space-y-6">
+        <div>
+          <h1 class="font-display text-2xl font-bold text-slate-900">Profile &amp; Account Settings</h1>
+          <p class="text-xs text-slate-500 mt-0.5">Manage your shift identity, password, and active session.</p>
+        </div>
+
+        <form id="profile-form" class="ws-card p-6 space-y-4">
+          <div class="flex items-center gap-4">
+            <div id="profile-avatar-lg" class="w-12 h-12 rounded-2xl bg-[#0B1120] text-emerald-400 font-display font-bold text-base flex items-center justify-center">
+              QA
+            </div>
+            <div>
+              <h3 id="profile-display-name" class="font-display text-base font-bold text-slate-900">User</h3>
+              <span id="profile-role-badge" class="font-mono text-[10px] uppercase px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">role</span>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1.5">Full Name</label>
+              <input id="profile-fullname" type="text" required minlength="2" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs text-slate-900" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1.5">Email Address</label>
+              <input id="profile-email" type="email" disabled class="w-full rounded-xl border border-slate-200 bg-slate-100 px-3.5 py-2.5 text-xs text-slate-500" />
+            </div>
+          </div>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#0B1120] hover:bg-slate-800 text-white text-xs font-semibold transition">
+            Save Profile Changes
+          </button>
+        </form>
+
+        <form id="password-form" class="ws-card p-6 space-y-4">
+          <h3 class="font-display text-base font-bold text-slate-900">Security &amp; Password</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1.5">Current Password</label>
+              <input id="pw-current" type="password" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs text-slate-900" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1.5">New Password (8+ chars)</label>
+              <input id="pw-new" type="password" required minlength="8" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs text-slate-900" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1.5">Confirm New Password</label>
+              <input id="pw-confirm" type="password" required minlength="8" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs text-slate-900" />
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition">
+              Update Password
+            </button>
+            <button type="button" onclick="logout()" class="px-4 py-2 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold transition">
+              Sign Out of Session
+            </button>
+          </div>
+        </form>
+      </div>
     </main>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- ADD CAMERA SLIDE-OVER DRAWER (2G)                                     -->
+  <!-- ================================================================= -->
+  <div id="add-camera-drawer" class="fixed inset-0 z-50 hidden">
+    <div onclick="closeAddCameraDrawer()" class="absolute inset-0 bg-slate-950/50 backdrop-blur-xs"></div>
+    <div class="absolute right-0 top-0 bottom-0 w-full max-w-md bg-white shadow-2xl border-l border-slate-200 p-6 flex flex-col justify-between overflow-y-auto">
+      <div>
+        <div class="flex items-center justify-between pb-4 border-b border-slate-100">
+          <div>
+            <h2 class="font-display text-lg font-bold text-slate-900">Add New Camera</h2>
+            <p class="text-xs text-slate-500">Creates an isolated workspace for this restaurant feed.</p>
+          </div>
+          <button onclick="closeAddCameraDrawer()" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-500 font-bold">✕</button>
+        </div>
+
+        <form id="add-camera-form" class="mt-5 space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Restaurant / Branch Name</label>
+            <input id="cam-branch-input" type="text" required placeholder="GrillCraft · Branch #104"
+              class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs text-slate-900" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Camera Name &amp; Zone</label>
+            <input id="cam-name-input" type="text" required placeholder="Prep Line Camera #1"
+              class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs text-slate-900" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">RTSP Stream URL</label>
+            <input id="cam-rtsp-input" type="text" required placeholder="rtsp://mediamtx:8554/kitchen1"
+              class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-mono text-slate-900" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Alert Channel (Optional)</label>
+            <input id="cam-channel-input" type="text" placeholder="telegram://-1001234567890"
+              class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-mono text-slate-900" />
+          </div>
+          <label class="flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+            <input id="cam-shadow-input" type="checkbox" checked class="rounded text-emerald-600" />
+            <span class="text-xs font-medium text-slate-700">Enable Shadow Mode (QA verifies alerts before dispatch)</span>
+          </label>
+          <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-md transition">
+            Add Camera &amp; Start Monitoring →
+          </button>
+        </form>
+      </div>
+      <p class="text-[11px] text-slate-400 mt-4">Note: Registering cameras requires an Admin account.</p>
+    </div>
   </div>
 
   <script>
+    const TOKEN_KEY = "sightqa_jwt_token";
     const state = {
-      token: localStorage.getItem("sightqa_token") || "",
+      token: localStorage.getItem(TOKEN_KEY) || "",
       user: null,
-      authMode: "login",
-      statusFilter: "all",
-      errorLog: [],
-      jobsPollTimer: null,
+      cameras: [],
+      jobs: [],
+      violations: [],
+      stats: null,
+      selectedCameraId: null,
+      selectedViolationId: null,
+      triageReturnCameraId: null,
+      dashDays: 30,
+      camDays: 30,
+      triageStatus: "pending_review",
+      snapshotUrls: {},
+      pollTimer: null,
     };
 
-    function logSystemEvent(level, source, message) {
-      state.errorLog.unshift({
-        time: new Date().toLocaleTimeString(),
-        level,
-        source,
-        message,
+    // Interactive mouse-follow spotlight on Obsidian hero
+    const heroPanel = document.getElementById("hero-spotlight-panel");
+    if (heroPanel) {
+      heroPanel.addEventListener("mousemove", (e) => {
+        const rect = heroPanel.getBoundingClientRect();
+        const x = (((e.clientX - rect.left) / rect.width) * 100).toFixed(1) + "%";
+        const y = (((e.clientY - rect.top) / rect.height) * 100).toFixed(1) + "%";
+        heroPanel.style.setProperty("--mx", x);
+        heroPanel.style.setProperty("--my", y);
       });
-      if (state.errorLog.length > 50) state.errorLog.pop();
-      const errCount = state.errorLog.filter((e) => e.level === "error").length;
-      const badge = document.getElementById("errorBadge");
-      if (badge) {
-        badge.textContent = errCount;
-        badge.classList.toggle("hidden", errCount === 0);
-      }
-      renderErrorLog();
     }
 
-    function clearErrorLog() {
-      state.errorLog = [];
-      document.getElementById("errorBadge").classList.add("hidden");
-      renderErrorLog();
-    }
+    // Live UTC clock in hero HUD
+    setInterval(() => {
+      const el = document.getElementById("hero-utc-clock");
+      if (el) el.textContent = "SYNC " + new Date().toISOString().slice(11, 19) + " UTC";
+    }, 1000);
 
-    function renderErrorLog() {
-      const el = document.getElementById("errorLogList");
-      if (!el) return;
-      if (!state.errorLog.length) {
-        el.innerHTML = `<p style="color: var(--muted);">No errors or system events recorded in this session.</p>`;
-        return;
-      }
-      el.innerHTML = state.errorLog.map((e) => `
-        <div class="surface-alt rounded-xl p-3 flex items-start justify-between gap-3">
-          <div>
-            <span class="pill ${e.level === "error" ? "pill-confirmed" : "pill-action"}">${e.level.toUpperCase()}</span>
-            <strong class="ml-2">${e.source}</strong>
-            <p class="mt-1" style="color: var(--muted);">${e.message}</p>
-          </div>
-          <span class="shrink-0 font-mono" style="color: var(--muted);">${e.time}</span>
-        </div>
-      `).join("");
-    }
-
-    function showToast(msg, isError = false) {
+    function showToast(msg, type = "info") {
       const el = document.getElementById("toast");
       el.textContent = msg;
-      el.style.background = isError ? "var(--red)" : "var(--green)";
-      el.style.color = "#fff";
+      el.className = "fixed bottom-5 right-5 z-[100] px-4 py-3 rounded-xl text-xs font-semibold shadow-2xl border ";
+      if (type === "error") el.className += "bg-red-950 text-red-200 border-red-700";
+      else if (type === "success") el.className += "bg-emerald-950 text-emerald-200 border-emerald-700";
+      else el.className += "bg-slate-900 text-slate-100 border-slate-700";
       el.classList.remove("hidden");
-      setTimeout(() => el.classList.add("hidden"), 3400);
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add("hidden"), 3200);
     }
 
-    function toggleTheme() {
-      const html = document.documentElement;
-      const next = html.getAttribute("data-theme") === "dark" ? "light" : "dark";
-      html.setAttribute("data-theme", next);
-      localStorage.setItem("sightqa_theme", next);
+    function escapeHtml(s) {
+      return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     }
 
-    (function initTheme() {
-      const saved = localStorage.getItem("sightqa_theme");
-      if (saved) document.documentElement.setAttribute("data-theme", saved);
-    })();
+    function formatDate(iso) {
+      if (!iso) return "—";
+      const d = new Date(iso);
+      return d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    }
 
-    async function apiFetch(url, options = {}) {
+    function withinDays(iso, days) {
+      if (days === "all" || !days) return true;
+      const cutoff = Date.now() - Number(days) * 86400 * 1000;
+      return new Date(iso).getTime() >= cutoff;
+    }
+
+    async function api(path, options = {}) {
       const headers = { ...(options.headers || {}) };
       if (state.token) headers["Authorization"] = `Bearer ${state.token}`;
-      const res = await fetch(url, { ...options, headers });
+      if (options.body && !(options.body instanceof FormData) && !headers["Content-Type"]) {
+        headers["Content-Type"] = "application/json";
+      }
+      const res = await fetch(path, { ...options, headers });
       if (res.status === 401) {
-        logSystemEvent("error", url, "401 Unauthorized — session expired or invalid token");
-        logout();
+        logout(true);
         throw new Error("Session expired. Please sign in again.");
       }
       if (!res.ok) {
-        let detail = `HTTP ${res.status}`;
-        try {
-          const cloned = await res.clone().json();
-          if (cloned.detail) detail = `${res.status}: ${JSON.stringify(cloned.detail)}`;
-        } catch (_) {}
-        logSystemEvent("error", `${options.method || "GET"} ${url}`, detail);
+        const err = await res.json().catch(() => ({ detail: res.statusText }));
+        throw new Error(err.detail || "Request failed");
       }
-      return res;
+      if (res.status === 204) return null;
+      return res.json();
     }
 
-    function switchAuthMode(mode) {
-      state.authMode = mode;
-      document.getElementById("tabLogin").classList.toggle("active", mode === "login");
-      document.getElementById("tabRegister").classList.toggle("active", mode === "register");
-      document.getElementById("registerFields").classList.toggle("hidden", mode === "login");
-      document.getElementById("authSubmitBtn").textContent = mode === "login" ? "Sign In" : "Create Account";
-    }
-
-    async function handleAuthSubmit(e) {
-      e.preventDefault();
-      const email = document.getElementById("authEmail").value.trim();
-      const password = document.getElementById("authPassword").value;
-      const fullName = document.getElementById("authFullName").value.trim();
-      const role = document.getElementById("authRole").value;
-      const endpoint = state.authMode === "login" ? "/api/v1/auth/login" : "/api/v1/auth/register";
-      const body = state.authMode === "login"
-        ? { email, password }
-        : { full_name: fullName || "SightQA User", email, password, role };
-
+    async function getSnapshotUrl(violationId) {
+      if (state.snapshotUrls[violationId]) return state.snapshotUrls[violationId];
       try {
-        const res = await fetch(endpoint, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
+        const res = await fetch(`/api/v1/violations/${violationId}/snapshot`, {
+          headers: { Authorization: `Bearer ${state.token}` },
         });
-        const data = await res.json();
-        if (!res.ok) {
-          logSystemEvent("error", endpoint, `${res.status}: ${data.detail || "Authentication failed"}`);
-          throw new Error(data.detail || "Authentication failed");
-        }
-        state.token = data.access_token;
-        localStorage.setItem("sightqa_token", state.token);
-        logSystemEvent("info", "Auth", `Signed in as ${data.user.email} (${data.user.role})`);
-        await bootstrapApp();
-      } catch (err) {
-        showToast(err.message, true);
+        if (!res.ok) return null;
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        state.snapshotUrls[violationId] = url;
+        return url;
+      } catch {
+        return null;
       }
     }
 
-    function logout() {
+    // Auth UI helpers
+    function setAuthTab(tab) {
+      const isLogin = tab === "login";
+      document.getElementById("login-form").classList.toggle("hidden", !isLogin);
+      document.getElementById("register-form").classList.toggle("hidden", isLogin);
+      document.getElementById("tab-login").className = isLogin
+        ? "py-2 text-xs font-semibold rounded-lg bg-white text-slate-900 shadow-sm transition"
+        : "py-2 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition";
+      document.getElementById("tab-register").className = !isLogin
+        ? "py-2 text-xs font-semibold rounded-lg bg-white text-slate-900 shadow-sm transition"
+        : "py-2 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition";
+      document.getElementById("auth-error").classList.add("hidden");
+    }
+
+    function selectRole(role) {
+      document.getElementById("reg-role").value = role;
+      document.querySelectorAll(".role-pill").forEach((btn) => {
+        const active = btn.dataset.role === role;
+        btn.className = active
+          ? "role-pill py-2 px-2 rounded-xl text-xs font-semibold border-2 border-[#0B1120] bg-slate-900/5 text-slate-900 transition"
+          : "role-pill py-2 px-2 rounded-xl text-xs font-semibold border border-slate-300 bg-white text-slate-600 hover:border-slate-400 transition";
+      });
+    }
+
+    function togglePassword(id) {
+      const input = document.getElementById(id);
+      input.type = input.type === "password" ? "text" : "password";
+    }
+
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById("auth-error");
+      errEl.classList.add("hidden");
+      try {
+        const data = await api("/api/v1/auth/login", {
+          method: "POST",
+          body: JSON.stringify({
+            email: document.getElementById("login-email").value.trim(),
+            password: document.getElementById("login-password").value,
+          }),
+        });
+        enterApp(data.access_token, data.user);
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.classList.remove("hidden");
+      }
+    });
+
+    document.getElementById("register-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById("auth-error");
+      errEl.classList.add("hidden");
+      try {
+        const data = await api("/api/v1/auth/register", {
+          method: "POST",
+          body: JSON.stringify({
+            full_name: document.getElementById("reg-name").value.trim(),
+            email: document.getElementById("reg-email").value.trim(),
+            password: document.getElementById("reg-password").value,
+            role: document.getElementById("reg-role").value,
+          }),
+        });
+        enterApp(data.access_token, data.user);
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.classList.remove("hidden");
+      }
+    });
+
+    function enterApp(token, user) {
+      state.token = token;
+      state.user = user;
+      localStorage.setItem(TOKEN_KEY, token);
+      document.getElementById("auth-view").classList.add("hidden");
+      document.getElementById("app-view").classList.remove("hidden");
+      syncUserUI();
+      navigate("dashboard");
+      refreshAll();
+    }
+
+    function logout(silent = false) {
       state.token = "";
       state.user = null;
-      if (state.jobsPollTimer) clearInterval(state.jobsPollTimer);
-      localStorage.removeItem("sightqa_token");
-      document.getElementById("appShell").classList.add("hidden");
-      document.getElementById("authScreen").classList.remove("hidden");
+      localStorage.removeItem(TOKEN_KEY);
+      clearInterval(state.pollTimer);
+      document.getElementById("app-view").classList.add("hidden");
+      document.getElementById("auth-view").classList.remove("hidden");
+      if (!silent) showToast("Signed out successfully");
     }
 
-    async function bootstrapApp() {
-      if (!state.token) return;
+    function syncUserUI() {
+      if (!state.user) return;
+      const initials = state.user.full_name.split(" ").map((p) => p[0]).join("").slice(0, 2).toUpperCase() || "QA";
+      document.getElementById("sidebar-avatar").textContent = initials;
+      document.getElementById("sidebar-user-name").textContent = state.user.full_name;
+      document.getElementById("sidebar-user-role").textContent = state.user.role.replace("_", " ");
+      document.getElementById("profile-avatar-lg").textContent = initials;
+      document.getElementById("profile-display-name").textContent = state.user.full_name;
+      document.getElementById("profile-role-badge").textContent = state.user.role.replace("_", " ");
+      document.getElementById("profile-fullname").value = state.user.full_name;
+      document.getElementById("profile-email").value = state.user.email;
+    }
+
+    function navigate(page, opts = {}) {
+      ["dashboard", "triage", "cameras", "camera-detail", "channels", "simulator", "profile"].forEach((p) => {
+        document.getElementById(`page-${p}`).classList.add("hidden");
+      });
+      document.getElementById(`page-${page}`).classList.remove("hidden");
+
+      const navMap = { dashboard: "nav-dashboard", triage: "nav-triage", cameras: "nav-cameras", "camera-detail": "nav-cameras", channels: "nav-channels", simulator: "nav-simulator", profile: "nav-profile" };
+      ["nav-dashboard", "nav-triage", "nav-cameras", "nav-channels", "nav-simulator"].forEach((id) => {
+        document.getElementById(id).classList.remove("active");
+      });
+      if (navMap[page] && document.getElementById(navMap[page]).classList.contains("nav-btn")) {
+        document.getElementById(navMap[page]).classList.add("active");
+      }
+
+      if (page !== "camera-detail" && page !== "simulator") {
+        destroyAllHls();
+      }
+      if (page === "camera-detail" && opts.cameraId) {
+        state.selectedCameraId = opts.cameraId;
+        renderCameraDetail();
+      }
+      if (page === "triage") {
+        if (!opts.fromCamera) state.triageReturnCameraId = null;
+        const backBtn = document.getElementById("triage-back-btn");
+        if (backBtn) {
+          if (state.triageReturnCameraId) {
+            const cam = state.cameras.find((c) => c.id === state.triageReturnCameraId);
+            backBtn.textContent = cam ? `← Back to ${cam.name}` : "← Back to Camera";
+            backBtn.classList.remove("hidden");
+          } else {
+            backBtn.classList.add("hidden");
+          }
+        }
+        renderTriage();
+      }
+      if (page === "channels") renderChannelsSelect();
+      if (page === "simulator") loadSimulator();
+    }
+
+    async function refreshAll() {
       try {
-        const res = await apiFetch("/api/v1/auth/me");
-        if (!res.ok) throw new Error("Unable to load profile");
-        state.user = await res.json();
-        document.getElementById("userNameLabel").textContent = state.user.full_name;
-        document.getElementById("userRoleBadge").textContent = state.user.role;
-        document.getElementById("adminCameraCard").classList.toggle("hidden", state.user.role !== "admin");
-        document.getElementById("authScreen").classList.add("hidden");
-        document.getElementById("appShell").classList.remove("hidden");
-        renderErrorLog();
-        await Promise.all([loadViolations(), loadHealth()]);
-      } catch (_) {
-        logout();
+        const [cameras, jobsResp, violations, stats] = await Promise.all([
+          api("/api/v1/cameras"),
+          api("/api/v1/jobs?limit=100"),
+          api("/api/v1/violations?limit=200"),
+          api("/api/v1/violations/stats"),
+        ]);
+        const prevMaxId = state.violations.length
+          ? state.violations.reduce((m, v) => Math.max(m, v.id), 0)
+          : null;
+        state.cameras = cameras || [];
+        state.jobs = (jobsResp && jobsResp.items) || [];
+        state.violations = violations || [];
+        state.stats = stats || { total: 0, by_status: {}, confirmation_rate: 0 };
+
+        if (prevMaxId !== null && state.violations.length) {
+          const newMaxId = state.violations.reduce((m, v) => Math.max(m, v.id), 0);
+          if (newMaxId > prevMaxId) {
+            showToast(`New AI alert detected (#${newMaxId})`, "error");
+          }
+        }
+
+        const pendingCount = state.violations.filter((v) => v.status === "pending_review").length;
+        document.getElementById("nav-pending-badge").textContent = pendingCount;
+
+        populateCameraDropdowns();
+        renderDashboard();
+        renderCamerasAndAuditsList();
+        renderTriage();
+        if (state.selectedCameraId) renderCameraDetail();
+        setupJobPolling();
+      } catch (err) {
+        showToast(err.message, "error");
       }
     }
 
-    function switchView(view) {
-      ["Inbox", "Cameras", "Clips", "Errors"].forEach((name) => {
-        document.getElementById(`view${name}`).classList.toggle("hidden", name.toLowerCase() !== view);
-        document.getElementById(`nav${name}`).classList.toggle("active", name.toLowerCase() === view);
+    async function loadJobs() {
+      const jobsResp = await api("/api/v1/jobs?limit=100");
+      state.jobs = (jobsResp && jobsResp.items) || [];
+      renderCamerasAndAuditsList();
+      renderDashboard();
+      if (state.selectedCameraId) renderCameraDetail();
+    }
+
+    function setupJobPolling() {
+      clearInterval(state.pollTimer);
+      if (!state.token) return;
+      const hasActiveJobs = state.jobs.some((j) => j.status === "pending" || j.status === "processing");
+      const hasLiveCameras = state.cameras.some((c) => c.is_active);
+      if (hasActiveJobs || hasLiveCameras) {
+        state.pollTimer = setInterval(async () => {
+          if (state.token) await refreshAll();
+        }, 4000);
+      }
+    }
+
+    function populateCameraDropdowns() {
+      const camOpts = state.cameras.map((c) => `<option value="${c.id}">${escapeHtml(c.branch_name)} — ${escapeHtml(c.name)}</option>`).join("");
+      document.getElementById("triage-camera-filter").innerHTML = `<option value="">All Cameras</option>` + camOpts;
+      document.getElementById("upload-camera-id").innerHTML = `<option value="">Unassigned / General Clip</option>` + camOpts;
+      renderChannelsSelect();
+    }
+
+    // =====================================================================
+    // PAGE 1: DASHBOARD RENDERING
+    // =====================================================================
+    function setDashboardTimeframe(days) {
+      state.dashDays = days;
+      document.querySelectorAll("#dash-timeframe-group .seg-btn").forEach((b) => {
+        b.classList.toggle("active", Number(b.dataset.tf) === days);
       });
-      if (view === "inbox") loadViolations();
-      if (view === "cameras") loadCameras();
-      if (view === "clips") { loadCamerasForSelect(); loadJobs(); }
-      if (view === "errors") { loadHealth(); renderErrorLog(); }
+      renderDashboard();
     }
 
-    function setStatusFilter(status, btn) {
-      state.statusFilter = status;
-      document.querySelectorAll(".filter-tab[data-status]").forEach((el) => el.classList.remove("active"));
-      btn.classList.add("active");
-      loadViolations();
+    function renderDashboard() {
+      const filteredViolations = state.violations.filter((v) => withinDays(v.created_at, state.dashDays));
+      const filteredJobs = state.jobs.filter((j) => withinDays(j.created_at, state.dashDays));
+      const activeCams = state.cameras.filter((c) => c.is_active).length;
+      const pending = filteredViolations.filter((v) => v.status === "pending_review").length;
+      const confirmed = filteredViolations.filter((v) => v.status === "confirmed").length;
+      const reviewed = confirmed + filteredViolations.filter((v) => v.status === "dismissed").length;
+      const rate = reviewed > 0 ? Math.round((confirmed / reviewed) * 100) + "%" : "—";
+
+      document.getElementById("kpi-compliance").textContent = rate;
+      document.getElementById("kpi-cameras").textContent = `${activeCams} / ${state.cameras.length}`;
+      document.getElementById("kpi-pending").textContent = pending;
+      document.getElementById("kpi-jobs").textContent = filteredJobs.length;
+      document.getElementById("chart-subtitle").textContent = `Activity over the last ${state.dashDays === 1 ? "24 hours" : state.dashDays + " days"}`;
+
+      // SVG Trend Chart
+      const bucketCount = Math.min(state.dashDays, 14);
+      const buckets = Array.from({ length: bucketCount }, () => 0);
+      const now = Date.now();
+      const spanMs = state.dashDays * 86400 * 1000;
+      filteredViolations.forEach((v) => {
+        const age = now - new Date(v.created_at).getTime();
+        const idx = Math.min(bucketCount - 1, Math.max(0, bucketCount - 1 - Math.floor((age / spanMs) * bucketCount)));
+        buckets[idx]++;
+      });
+      const maxVal = Math.max(1, ...buckets);
+      const bars = buckets.map((val, i) => {
+        const h = Math.max(8, Math.round((val / maxVal) * 130));
+        const x = i * (100 / bucketCount) + 1.5;
+        const w = (100 / bucketCount) - 3;
+        return `<rect x="${x}%" y="${150 - h}" width="${w}%" height="${h}" rx="4" fill="${val > 0 ? '#0B1120' : '#E2E8F0'}" opacity="${val > 0 ? '0.88' : '0.6'}"><title>${val} alerts</title></rect>`;
+      }).join("");
+      document.getElementById("dash-trend-chart").innerHTML = `<svg viewBox="0 0 600 170" preserveAspectRatio="none" class="w-full h-full">${bars}</svg>`;
+
+      // Top Cameras
+      const topCamsEl = document.getElementById("dash-top-cameras");
+      if (!state.cameras.length) {
+        topCamsEl.innerHTML = `<p class="text-xs text-slate-400">No cameras registered yet.</p>`;
+      } else {
+        topCamsEl.innerHTML = state.cameras.slice(0, 4).map((cam) => {
+          const count = filteredViolations.filter((v) => v.camera_id === cam.id).length;
+          return `
+            <button onclick="openCameraDetail(${cam.id})" class="w-full flex items-center justify-between p-2.5 rounded-xl border border-slate-100 hover:border-emerald-300 hover:bg-emerald-50/40 transition text-left">
+              <div class="min-w-0">
+                <p class="text-xs font-semibold text-slate-900 truncate">${escapeHtml(cam.name)}</p>
+                <p class="text-[11px] text-slate-500 truncate">${escapeHtml(cam.branch_name)}</p>
+              </div>
+              <span class="font-mono text-xs font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700">${count} alerts</span>
+            </button>
+          `;
+        }).join("");
+      }
+
+      // Transaction-style History Rows (Cameras + Jobs)
+      const camRows = state.cameras.map((c) => {
+        const cnt = filteredViolations.filter((v) => v.camera_id === c.id).length;
+        return `
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="px-5 py-3.5 font-semibold text-slate-900">${escapeHtml(c.name)}</td>
+            <td class="px-5 py-3.5 text-slate-600">${escapeHtml(c.branch_name)}</td>
+            <td class="px-5 py-3.5"><span class="font-mono text-[10px] px-2 py-0.5 rounded bg-slate-100 text-slate-700">Live RTSP</span></td>
+            <td class="px-5 py-3.5 font-mono text-[11px] text-slate-500">${formatDate(c.created_at)}</td>
+            <td class="px-5 py-3.5">${c.is_active ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-semibold text-[10px]">ACTIVE</span>' : '<span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 font-semibold text-[10px]">PAUSED</span>'}</td>
+            <td class="px-5 py-3.5 font-mono font-semibold">${cnt}</td>
+            <td class="px-5 py-3.5 text-right"><button onclick="openCameraDetail(${c.id})" class="text-xs font-semibold text-emerald-600 hover:text-emerald-700">Open Workspace →</button></td>
+          </tr>
+        `;
+      });
+
+      const jobRows = filteredJobs.slice(0, 10).map((j) => {
+        const cam = state.cameras.find((c) => c.id === j.camera_id);
+        const cnt = filteredViolations.filter((v) => v.job_id === j.id).length;
+        const statusBadge = {
+          completed: '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-semibold text-[10px]">COMPLETED</span>',
+          processing: '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-semibold text-[10px]">PROCESSING</span>',
+          pending: '<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold text-[10px]">QUEUED</span>',
+          failed: '<span class="px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-semibold text-[10px]">FAILED</span>',
+        }[j.status] || j.status;
+        return `
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="px-5 py-3.5 font-semibold text-slate-900">${escapeHtml(j.title)}</td>
+            <td class="px-5 py-3.5 text-slate-600">${cam ? escapeHtml(cam.branch_name) : "Uploaded Clip"}</td>
+            <td class="px-5 py-3.5"><span class="font-mono text-[10px] px-2 py-0.5 rounded bg-blue-50 text-blue-700">Video Audit</span></td>
+            <td class="px-5 py-3.5 font-mono text-[11px] text-slate-500">${formatDate(j.created_at)}</td>
+            <td class="px-5 py-3.5">${statusBadge}</td>
+            <td class="px-5 py-3.5 font-mono font-semibold">${cnt}</td>
+            <td class="px-5 py-3.5 text-right">${cam ? `<button onclick="openCameraDetail(${cam.id})" class="text-xs font-semibold text-emerald-600 hover:text-emerald-700">View Camera →</button>` : `<button onclick="navigate('triage')" class="text-xs font-semibold text-slate-600 hover:text-slate-900">Inspect →</button>`}</td>
+          </tr>
+        `;
+      });
+
+      const allRows = [...camRows, ...jobRows];
+      document.getElementById("dash-history-rows").innerHTML = allRows.length
+        ? allRows.join("")
+        : `<tr><td colspan="7" class="px-5 py-8 text-center text-slate-400">No cameras or video audits yet. Click "+ Add Camera" or "+ New Audit" to get started.</td></tr>`;
     }
 
-    function statusPill(status) {
-      const map = {
-        pending_review: ["pill-pending", "Pending Review"],
-        confirmed: ["pill-confirmed", "Confirmed"],
-        action_logged: ["pill-action", "Action Logged"],
-        dismissed: ["pill-dismissed", "Dismissed"],
-      };
-      const [cls, text] = map[status] || ["pill-dismissed", status];
-      return `<span class="pill ${cls}">${text}</span>`;
+    // =====================================================================
+    // PAGE 2: QA TRIAGE INBOX
+    // =====================================================================
+    function setTriageStatus(st) {
+      state.triageStatus = st;
+      document.querySelectorAll("#triage-status-tabs .seg-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.st === st);
+      });
+      renderTriage();
     }
 
-    async function loadSnapshotImage(violationId, imgEl) {
-      try {
-        const res = await apiFetch(`/api/v1/violations/${violationId}/snapshot`);
-        if (!res.ok) return;
-        const blob = await res.blob();
-        imgEl.src = URL.createObjectURL(blob);
-      } catch (_) {}
-    }
+    function renderTriage() {
+      const tf = document.getElementById("triage-tf-filter").value;
+      const camFilter = document.getElementById("triage-camera-filter").value;
+      const filtered = state.violations.filter((v) => {
+        if (!withinDays(v.created_at, tf)) return false;
+        if (camFilter && String(v.camera_id) !== camFilter) return false;
+        if (state.triageStatus !== "all" && v.status !== state.triageStatus) return false;
+        return true;
+      });
 
-    async function loadViolations() {
-      try {
-        const [statsRes, listRes] = await Promise.all([
-          apiFetch("/api/v1/violations/stats"),
-          apiFetch(`/api/v1/violations${state.statusFilter === "all" ? "" : `?status=${state.statusFilter}`}`),
-        ]);
-        const stats = await statsRes.json();
-        const items = await listRes.json();
+      const listEl = document.getElementById("triage-list");
+      if (!filtered.length) {
+        listEl.innerHTML = `<div class="ws-card p-6 text-center text-xs text-slate-400">No alerts match the current filter.</div>`;
+        document.getElementById("triage-inspector").innerHTML = `<div class="py-16 text-center text-xs text-slate-400">Select an alert from the left queue to inspect evidence.</div>`;
+        return;
+      }
 
-        document.getElementById("statTotal").textContent = stats.total;
-        document.getElementById("statPending").textContent = stats.by_status?.pending_review || 0;
-        document.getElementById("statConfirmed").textContent =
-          (stats.by_status?.confirmed || 0) + (stats.by_status?.action_logged || 0);
-        document.getElementById("statRate").textContent = `${Math.round((stats.confirmation_rate || 0) * 100)}%`;
+      if (!filtered.some((v) => v.id === state.selectedViolationId)) {
+        state.selectedViolationId = filtered[0].id;
+      }
 
-        const grid = document.getElementById("violationsGrid");
-        if (!items.length) {
-          grid.innerHTML = `<div class="card rounded-2xl p-6 text-xs md:col-span-2" style="color: var(--muted);">No violations match the selected filter.</div>`;
-          return;
-        }
-
-        const role = state.user?.role || "";
-        const canReview = role === "qa_reviewer" || role === "admin";
-        const canAct = role === "branch_manager" || role === "admin";
-
-        grid.innerHTML = items.map((v) => `
-          <div class="card rounded-2xl p-4 space-y-3">
+      listEl.innerHTML = filtered.map((v) => {
+        const cam = state.cameras.find((c) => c.id === v.camera_id);
+        const active = v.id === state.selectedViolationId;
+        const badge = {
+          pending_review: "bg-amber-100 text-amber-700",
+          confirmed: "bg-red-100 text-red-700",
+          dismissed: "bg-slate-200 text-slate-600",
+        }[v.status] || "bg-slate-100 text-slate-600";
+        return `
+          <button onclick="selectViolation(${v.id})" class="w-full text-left p-3.5 rounded-xl border transition ${active ? 'bg-white border-emerald-500 ring-2 ring-emerald-500/15 shadow-sm' : 'bg-white/80 border-slate-200 hover:border-slate-300'}">
             <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <span class="font-bold text-sm">#${v.id} · ${v.label}</span>
-                <span class="pill pill-dismissed">${Math.round(v.confidence * 100)}%</span>
-              </div>
-              ${statusPill(v.status)}
+              <span class="text-xs font-bold text-slate-900">#${v.id} · ${escapeHtml(v.label)}</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${badge}">${escapeHtml(v.status.replace("_", " "))}</span>
             </div>
-            <div class="rounded-xl overflow-hidden surface-alt h-48 flex items-center justify-center">
-              <img id="snap-${v.id}" alt="Violation snapshot" class="w-full h-full object-cover" />
+            <div class="mt-1.5 flex items-center justify-between text-[11px] text-slate-500">
+              <span>${cam ? escapeHtml(cam.name) : "Camera #" + v.camera_id}</span>
+              <span class="font-mono">${Math.round(v.confidence * 100)}% · ${formatDate(v.created_at)}</span>
             </div>
-            <div class="text-xs space-y-1" style="color: var(--muted);">
-              <p>Camera #${v.camera_id} · Rule: <strong style="color: var(--text);">${v.rule_type}</strong> · ${new Date(v.created_at).toLocaleString()}</p>
-              ${v.staff_note ? `<p>QA Note: <span style="color: var(--text);">${v.staff_note}</span></p>` : ""}
-              ${v.manager_action !== "none" ? `<p>Manager Action: <span class="pill pill-action">${v.manager_action}</span></p>` : ""}
-            </div>
-            ${v.status === "pending_review" && canReview ? `
-              <div class="space-y-2 pt-1">
-                <input id="note-${v.id}" type="text" class="input-field" placeholder="Optional QA shift/staff note..." />
-                <div class="flex gap-2">
-                  <button onclick="reviewViolation(${v.id}, 'confirm')" class="btn-primary flex-1">Confirm &amp; Escalate</button>
-                  <button onclick="reviewViolation(${v.id}, 'dismiss')" class="btn-ghost flex-1">Dismiss</button>
-                </div>
-              </div>
-            ` : ""}
-            ${v.status === "confirmed" && canAct ? `
-              <div class="flex gap-2 pt-1">
-                <select id="action-${v.id}" class="input-field">
-                  <option value="verbal_warning">Verbal Warning</option>
-                  <option value="written_warning">Written Warning</option>
-                  <option value="penalty">Penalty</option>
-                </select>
-                <button onclick="logManagerAction(${v.id})" class="btn-primary shrink-0">Log Action</button>
-              </div>
-            ` : ""}
-          </div>
-        `).join("");
+          </button>
+        `;
+      }).join("");
 
-        items.forEach((v) => {
-          const imgEl = document.getElementById(`snap-${v.id}`);
-          if (imgEl) loadSnapshotImage(v.id, imgEl);
-        });
-      } catch (err) {
-        showToast(err.message, true);
+      renderViolationInspector(filtered.find((v) => v.id === state.selectedViolationId));
+    }
+
+    function selectViolation(id) {
+      state.selectedViolationId = id;
+      renderTriage();
+    }
+
+    async function renderViolationInspector(v) {
+      const box = document.getElementById("triage-inspector");
+      if (!v) return;
+      const cam = state.cameras.find((c) => c.id === v.camera_id);
+      box.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100">
+          <div>
+            <h3 class="font-display text-lg font-bold text-slate-900">#${v.id} · ${escapeHtml(v.label)}</h3>
+            <p class="font-mono text-[11px] text-slate-500">${cam ? escapeHtml(cam.branch_name + " — " + cam.name) : "Camera #" + v.camera_id} · Rule: ${escapeHtml(v.rule_type)} · ${Math.round(v.confidence * 100)}% conf</p>
+          </div>
+          <span class="font-mono text-xs text-slate-500">${formatDate(v.created_at)}</span>
+        </div>
+        <div class="mt-4 rounded-xl bg-slate-950 border border-slate-800 overflow-hidden h-72 flex items-center justify-center">
+          <img id="inspector-img-${v.id}" alt="Evidence snapshot" class="max-h-full max-w-full object-contain hidden" />
+          <span id="inspector-loading-${v.id}" class="font-mono text-xs text-slate-400">Loading evidence snapshot...</span>
+        </div>
+        <div class="mt-4 space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">QA / Shift Note</label>
+            <input id="triage-note-input" type="text" value="${escapeHtml(v.staff_note || "")}" placeholder="Optional reviewer note..."
+              class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs text-slate-900" />
+          </div>
+          ${v.status === "pending_review" ? `
+            <div class="flex flex-wrap gap-3">
+              <button onclick="reviewViolation(${v.id}, 'confirm')" class="flex-1 py-2.5 px-4 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-semibold transition">
+                Confirm &amp; Notify
+              </button>
+              <button onclick="reviewViolation(${v.id}, 'dismiss')" class="flex-1 py-2.5 px-4 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">
+                Dismiss (False Positive)
+              </button>
+            </div>
+          ` : `
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span>Status: <strong class="uppercase">${v.status}</strong> · Manager Action: <strong>${escapeHtml(v.manager_action)}</strong></span>
+              ${v.status === "confirmed" ? `
+                <div class="flex gap-2">
+                  <button onclick="logManagerAction(${v.id}, 'verbal_warning')" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 font-semibold">Verbal Warning</button>
+                  <button onclick="logManagerAction(${v.id}, 'written_warning')" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 font-semibold">Written Warning</button>
+                </div>
+              ` : ""}
+            </div>
+          `}
+        </div>
+      `;
+
+      const url = await getSnapshotUrl(v.id);
+      const img = document.getElementById(`inspector-img-${v.id}`);
+      const loader = document.getElementById(`inspector-loading-${v.id}`);
+      if (img && loader) {
+        if (url) {
+          img.src = url;
+          img.classList.remove("hidden");
+          loader.classList.add("hidden");
+        } else {
+          loader.textContent = "Snapshot unavailable on disk";
+        }
       }
     }
 
     async function reviewViolation(id, action) {
-      const noteEl = document.getElementById(`note-${id}`);
+      const noteEl = document.getElementById("triage-note-input");
       const staff_note = noteEl ? noteEl.value.trim() || null : null;
       try {
-        const res = await apiFetch(`/api/v1/violations/${id}/${action}`, {
+        await api(`/api/v1/violations/${id}/${action}`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ staff_note }),
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || `Failed to ${action}`);
-        logSystemEvent("info", `Violation #${id}`, `Transitioned to ${data.status}`);
-        showToast(`Violation #${id} ${action}ed`);
-        await loadViolations();
+        showToast(action === "confirm" ? "Violation confirmed & escalated" : "Alert dismissed", "success");
+        await refreshAll();
       } catch (err) {
-        showToast(err.message, true);
+        showToast(err.message, "error");
       }
     }
 
-    async function logManagerAction(id) {
-      const manager_action = document.getElementById(`action-${id}`).value;
+    async function logManagerAction(id, manager_action) {
       try {
-        const res = await apiFetch(`/api/v1/violations/${id}/action`, {
+        await api(`/api/v1/violations/${id}/action`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ manager_action }),
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || "Failed to log action");
-        logSystemEvent("info", `Violation #${id}`, `Manager logged ${manager_action}`);
-        showToast(`Action logged for violation #${id}`);
-        await loadViolations();
+        showToast("Manager action logged", "success");
+        await refreshAll();
       } catch (err) {
-        showToast(err.message, true);
+        showToast(err.message, "error");
       }
     }
 
-    async function exportViolations(fmt) {
-      try {
-        const res = await apiFetch(`/api/v1/violations/export?format=${fmt}`);
-        if (!res.ok) throw new Error("Export failed");
-        const blob = await res.blob();
-        const url = URL.createObjectURL(blob);
+    function exportViolationsCSV(cameraId = null) {
+      const qs = cameraId ? `?format=csv&camera_id=${cameraId}` : "?format=csv";
+      fetch(`/api/v1/violations/export${qs}`, {
+        headers: { Authorization: `Bearer ${state.token}` },
+      }).then((r) => r.blob()).then((blob) => {
         const a = document.createElement("a");
-        a.href = url;
-        a.download = `sightqa_violations.${fmt}`;
+        a.href = URL.createObjectURL(blob);
+        a.download = cameraId ? `camera_${cameraId}_violations.csv` : "sightqa_violations.csv";
         a.click();
-        URL.revokeObjectURL(url);
+      });
+    }
+
+    // =====================================================================
+    // PAGE 3: CAMERAS DIRECTORY + VIDEO UPLOADS + ISOLATED WORKSPACE (2F/2G)
+    // =====================================================================
+    function renderCamerasAndAuditsList() {
+      const tbody = document.getElementById("unified-cameras-audits-rows");
+      const entries = [
+        ...state.cameras.map((cam) => ({ kind: "camera", created_at: cam.created_at, item: cam })),
+        ...state.jobs.map((job) => ({ kind: "job", created_at: job.created_at, item: job })),
+      ].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+
+      if (!entries.length) {
+        tbody.innerHTML = `<tr><td colspan="7" class="px-5 py-8 text-center text-slate-400">No cameras or video audits yet. Upload a video above or click <strong>+ Add Camera</strong>.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = entries.map(({ kind, item }) => {
+        if (kind === "camera") {
+          const alerts = state.violations.filter((v) => v.camera_id === item.id);
+          const pending = alerts.filter((v) => v.status === "pending_review").length;
+          return `
+            <tr class="hover:bg-slate-50/80 transition">
+              <td class="px-5 py-3.5">
+                <p class="font-semibold text-slate-900">${escapeHtml(item.name)}</p>
+                <p class="font-mono text-[10px] text-slate-400 truncate max-w-xs">${escapeHtml(item.rtsp_url)}</p>
+              </td>
+              <td class="px-5 py-3.5 text-slate-700 font-medium">${escapeHtml(item.branch_name)}</td>
+              <td class="px-5 py-3.5"><span class="font-mono text-[10px] px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold">LIVE RTSP</span></td>
+              <td class="px-5 py-3.5 font-mono text-[11px] text-slate-500">${formatDate(item.created_at)}</td>
+              <td class="px-5 py-3.5">
+                <span class="px-2 py-0.5 rounded-full font-mono text-[10px] font-bold ${item.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}">
+                  ${item.is_active ? '● ONLINE' : 'PAUSED'}
+                </span>
+              </td>
+              <td class="px-5 py-3.5 font-mono text-xs">
+                <span class="font-bold text-slate-900">${alerts.length}</span>
+                ${pending > 0 ? `<span class="text-amber-600 ml-1">(${pending} pending)</span>` : ""}
+              </td>
+              <td class="px-5 py-3.5 text-right">
+                <div class="inline-flex items-center gap-2">
+                  <button onclick="openCameraDetail(${item.id})" class="px-3 py-1.5 rounded-lg bg-[#0B1120] hover:bg-slate-800 text-white text-[11px] font-semibold transition">
+                    Open Workspace →
+                  </button>
+                  <button onclick="deleteCamera(${item.id})" title="Delete camera" class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          `;
+        }
+
+        const cam = state.cameras.find((c) => c.id === item.camera_id);
+        const cnt = state.violations.filter((v) => v.job_id === item.id).length;
+        const pill = {
+          completed: "bg-emerald-100 text-emerald-700",
+          processing: "bg-amber-100 text-amber-700",
+          pending: "bg-slate-100 text-slate-700",
+          failed: "bg-red-100 text-red-700",
+        }[item.status] || "bg-slate-100 text-slate-700";
+
+        return `
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="px-5 py-3.5 font-semibold text-slate-900">${escapeHtml(item.title)}</td>
+            <td class="px-5 py-3.5 text-slate-600">${cam ? escapeHtml(cam.branch_name + " — " + cam.name) : "Unassigned"}</td>
+            <td class="px-5 py-3.5"><span class="font-mono text-[10px] px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-semibold">VIDEO CLIP</span></td>
+            <td class="px-5 py-3.5 font-mono text-[11px] text-slate-500">${formatDate(item.created_at)}</td>
+            <td class="px-5 py-3.5">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${pill}">${item.status}</span>
+              ${item.status === "failed" && item.description ? `<p class="text-[11px] text-red-600 mt-1">${escapeHtml(item.description)}</p>` : ""}
+            </td>
+            <td class="px-5 py-3.5 font-mono font-semibold text-slate-900">${cnt}</td>
+            <td class="px-5 py-3.5 text-right">
+              <div class="inline-flex items-center gap-2">
+                ${cam
+                  ? `<button onclick="openCameraDetail(${cam.id})" class="text-xs font-semibold text-emerald-600 hover:text-emerald-700">Open Camera →</button>`
+                  : `<button onclick="navigate('triage')" class="text-xs font-semibold text-slate-600 hover:text-slate-900">View Alerts →</button>`}
+                <button onclick="deleteJob(${item.id})" title="Delete video audit" class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    async function deleteJob(jobId) {
+      if (!confirm("Delete this uploaded video audit?")) return;
+      try {
+        await api(`/api/v1/jobs/${jobId}`, { method: "DELETE" });
+        showToast("Video audit deleted", "success");
+        await refreshAll();
       } catch (err) {
-        showToast(err.message, true);
+        showToast(err.message, "error");
       }
     }
 
-    async function loadCameras() {
+    function openCameraDetail(cameraId) {
+      navigate("camera-detail", { cameraId });
+    }
+
+    async function deleteCamera(cameraId) {
+      if (!cameraId) return;
+      const cam = state.cameras.find((c) => c.id === cameraId);
+      const label = cam ? `${cam.branch_name} — ${cam.name}` : `Camera #${cameraId}`;
+      if (!confirm(`Delete "${label}"?\n\nThis will permanently delete this camera along with all its linked alerts, evidence snapshots, and video audits.`)) {
+        return;
+      }
       try {
-        const res = await apiFetch("/api/v1/cameras");
-        const cams = await res.json();
-        const list = document.getElementById("camerasList");
-        if (!cams.length) {
-          list.innerHTML = `<div class="card rounded-2xl p-5 text-xs" style="color: var(--muted);">No kitchens registered yet.</div>`;
-          return;
-        }
-        const isAdmin = state.user?.role === "admin";
-        list.innerHTML = cams.map((c) => `
-          <div class="card rounded-2xl p-4 space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <div class="space-y-1">
-                <div class="flex flex-wrap items-center gap-2">
-                  <span class="font-bold text-sm">${c.name}</span>
-                  <span class="pill pill-dismissed">${c.branch_name}</span>
-                  <span class="pill ${c.is_active ? "pill-ok" : "pill-dismissed"}">${c.is_active ? "Active" : "Paused"}</span>
-                  <span class="pill ${c.shadow_mode ? "pill-pending" : "pill-action"}">${c.shadow_mode ? "Shadow Mode" : "Live Alerts"}</span>
-                </div>
-                <p class="text-xs font-mono" style="color: var(--muted);">${c.rtsp_url} · Rules: ${c.rules_enabled.join(", ")}</p>
+        await api(`/api/v1/cameras/${cameraId}`, { method: "DELETE" });
+        if (state.selectedCameraId === cameraId) state.selectedCameraId = null;
+        showToast(`Deleted "${label}" and all linked data`, "success");
+        navigate("cameras");
+        await refreshAll();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+
+    function setCameraTimeframe(days) {
+      state.camDays = days;
+      document.querySelectorAll("#cam-tf-group .seg-btn").forEach((b) => {
+        b.classList.toggle("active", Number(b.dataset.tf) === days);
+      });
+      renderCameraDetail();
+    }
+
+    async function renderCameraDetail() {
+      const cam = state.cameras.find((c) => c.id === state.selectedCameraId);
+      if (!cam) return;
+      document.getElementById("cam-detail-title").textContent = cam.name;
+      document.getElementById("cam-detail-branch").textContent = cam.branch_name;
+      document.getElementById("cam-detail-rtsp").textContent = cam.rtsp_url;
+      document.getElementById("cam-hud-label").textContent = `${cam.name.toUpperCase()} · ${cam.branch_name.toUpperCase()}`;
+
+      const pill = document.getElementById("cam-detail-status-pill");
+      pill.textContent = cam.is_active ? "● LIVE RTSP" : "PAUSED";
+      pill.className = cam.is_active
+        ? "px-2.5 py-0.5 rounded-full font-mono text-[10px] font-bold bg-emerald-100 text-emerald-700"
+        : "px-2.5 py-0.5 rounded-full font-mono text-[10px] font-bold bg-slate-200 text-slate-600";
+
+      const camAlerts = state.violations.filter((v) => v.camera_id === cam.id && withinDays(v.created_at, state.camDays));
+      const camJobs = state.jobs.filter((j) => j.camera_id === cam.id && withinDays(j.created_at, state.camDays));
+      const pending = camAlerts.filter((v) => v.status === "pending_review").length;
+      const confirmed = camAlerts.filter((v) => v.status === "confirmed").length;
+
+      document.getElementById("cam-detail-kpis").innerHTML = `
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+          <span class="block text-[10px] text-slate-500 uppercase font-semibold">Alerts (${state.camDays}D)</span>
+          <span class="font-display text-xl font-bold text-slate-900 mt-1 block">${camAlerts.length}</span>
+        </div>
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+          <span class="block text-[10px] text-slate-500 uppercase font-semibold">Pending QA</span>
+          <span class="font-display text-xl font-bold text-amber-600 mt-1 block">${pending}</span>
+        </div>
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+          <span class="block text-[10px] text-slate-500 uppercase font-semibold">Confirmed / Clips</span>
+          <span class="font-display text-xl font-bold text-slate-900 mt-1 block">${confirmed} / ${camJobs.length}</span>
+        </div>
+      `;
+
+      // HUD Viewport: try live MediaMTX HLS stream first, fallback to snapshot / standby
+      const hud = document.getElementById("cam-hud-viewport");
+      const mediaPath = extractMediaMtxPath(cam.rtsp_url);
+      if (mediaPath && cam.is_active) {
+        const hlsUrl = `/live/${mediaPath}/index.m3u8`;
+        if (hud.dataset.activeHls !== hlsUrl || !document.getElementById("cam-live-video")) {
+          destroyAllHls();
+          hud.dataset.activeHls = hlsUrl;
+          hud.innerHTML = `
+            <video id="cam-live-video" autoplay muted playsinline controls class="w-full h-full object-contain bg-black"></video>
+            <div id="cam-hls-fallback" class="hidden absolute inset-0 flex items-center justify-center bg-slate-950/95 p-6 text-center"></div>
+          `;
+          attachHlsPlayer(document.getElementById("cam-live-video"), hlsUrl, async () => {
+            delete hud.dataset.activeHls;
+            const fb = document.getElementById("cam-hls-fallback");
+            if (!fb) return;
+            fb.classList.remove("hidden");
+            if (camAlerts.length) {
+              const url = await getSnapshotUrl(camAlerts[0].id);
+              if (url) {
+                fb.innerHTML = `<img src="${url}" class="max-h-full max-w-full object-contain" />`;
+                return;
+              }
+            }
+            fb.innerHTML = `
+              <div class="space-y-2">
+                <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 font-mono text-xs text-emerald-400">
+                  <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                  MONITORING ACTIVE · STANDBY
+                </span>
+                <p class="text-xs text-slate-400">Start a stream in <strong>Stream Simulator [TESTING]</strong> for <code class="font-mono text-slate-300">${escapeHtml(mediaPath)}</code> or upload a test clip.</p>
               </div>
-              ${isAdmin ? `
-                <div class="flex gap-2">
-                  <button onclick="patchCamera(${c.id}, {is_active: ${!c.is_active}})" class="btn-ghost">${c.is_active ? "Pause" : "Activate"}</button>
-                  <button onclick="patchCamera(${c.id}, {shadow_mode: ${!c.shadow_mode}})" class="btn-ghost">${c.shadow_mode ? "Enable Live Alerts" : "Set Shadow Mode"}</button>
-                </div>
+            `;
+          });
+        }
+      } else if (camAlerts.length) {
+        delete hud.dataset.activeHls;
+        const latest = camAlerts[0];
+        hud.innerHTML = `<img id="cam-hud-img" class="max-h-full max-w-full object-contain hidden" /><span id="cam-hud-msg" class="font-mono text-xs text-slate-400">Loading latest camera frame...</span>`;
+        const url = await getSnapshotUrl(latest.id);
+        const img = document.getElementById("cam-hud-img");
+        const msg = document.getElementById("cam-hud-msg");
+        if (img && msg && url) {
+          img.src = url;
+          img.classList.remove("hidden");
+          msg.classList.add("hidden");
+        } else if (msg) {
+          msg.textContent = "Stream standby — awaiting next frame";
+        }
+      } else {
+        delete hud.dataset.activeHls;
+        hud.innerHTML = `
+          <div class="text-center space-y-2 p-6">
+            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 font-mono text-xs text-emerald-400">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              MONITORING ACTIVE · 0 VIOLATIONS
+            </span>
+            <p class="text-xs text-slate-400">Upload a test clip to this camera or generate a live RTSP stream in Stream Simulator.</p>
+          </div>
+        `;
+      }
+
+      // Camera-only Alerts Feed
+      document.getElementById("cam-detail-alert-count").textContent = `${camAlerts.length} alerts`;
+      const feed = document.getElementById("cam-detail-alerts");
+      if (!camAlerts.length) {
+        feed.innerHTML = `<p class="text-xs text-slate-400 py-8 text-center">No alerts recorded for this camera in the selected timeframe.</p>`;
+      } else {
+        feed.innerHTML = camAlerts.map((v) => `
+          <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-900">#${v.id} · ${escapeHtml(v.label)} (${Math.round(v.confidence * 100)}%)</span>
+              <span class="font-mono text-[10px] uppercase px-2 py-0.5 rounded-full ${v.status === 'pending_review' ? 'bg-amber-100 text-amber-700' : v.status === 'confirmed' ? 'bg-red-100 text-red-700' : 'bg-slate-200 text-slate-600'}">${escapeHtml(v.status.replace("_", " "))}</span>
+            </div>
+            <p class="font-mono text-[11px] text-slate-500">${formatDate(v.created_at)}</p>
+            <div class="flex items-center gap-2">
+              <button onclick="openViolationFromCamera(${v.id})" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-[11px] font-semibold">Inspect</button>
+              ${v.status === 'pending_review' ? `
+                <button onclick="reviewViolation(${v.id}, 'confirm')" class="px-2.5 py-1 rounded-lg bg-red-600 text-white text-[11px] font-semibold">Confirm</button>
+                <button onclick="reviewViolation(${v.id}, 'dismiss')" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-[11px] font-semibold">Dismiss</button>
               ` : ""}
             </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="text-xs font-semibold" style="color: var(--muted);">Alert Channel:</span>
-              ${isAdmin ? `
-                <input id="chan-${c.id}" type="text" class="input-field flex-1" value="${c.alert_channel || ""}" placeholder="Webhook URL or Telegram @channel / chat_id" />
-                <button onclick="saveAlertChannel(${c.id})" class="btn-ghost shrink-0">Save Channel</button>
-              ` : `<span class="text-xs font-mono">${c.alert_channel || "Not configured"}</span>`}
-            </div>
           </div>
         `).join("");
-      } catch (err) {
-        showToast(err.message, true);
       }
     }
 
-    async function saveAlertChannel(id) {
-      const val = document.getElementById(`chan-${id}`).value.trim();
-      await patchCamera(id, { alert_channel: val });
+    function openViolationFromCamera(id) {
+      state.selectedViolationId = id;
+      state.triageReturnCameraId = state.selectedCameraId;
+      state.triageStatus = "all";
+      document.querySelectorAll("#triage-status-tabs .seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.st === "all"));
+      navigate("triage", { fromCamera: true });
     }
 
-    async function handleCreateCamera(e) {
+    function returnToCameraFromTriage() {
+      const camId = state.triageReturnCameraId;
+      state.triageReturnCameraId = null;
+      if (camId) {
+        openCameraDetail(camId);
+      } else {
+        navigate("cameras");
+      }
+    }
+
+    function uploadForCurrentCamera() {
+      navigate("cameras");
+      if (state.selectedCameraId) {
+        document.getElementById("upload-camera-id").value = String(state.selectedCameraId);
+      }
+      document.getElementById("upload-title").focus();
+    }
+
+    function exportCurrentCameraCSV() {
+      if (state.selectedCameraId) exportViolationsCSV(state.selectedCameraId);
+    }
+
+    document.getElementById("upload-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fileInput = document.getElementById("upload-file");
+      if (!fileInput.files.length) return;
+      const fd = new FormData();
+      fd.append("title", document.getElementById("upload-title").value.trim());
+      const camId = document.getElementById("upload-camera-id").value;
+      if (camId) fd.append("camera_id", camId);
+      fd.append("file", fileInput.files[0]);
+      try {
+        await api("/api/v1/jobs/upload", { method: "POST", body: fd });
+        showToast("Video uploaded & queued for AI inspection", "success");
+        e.target.reset();
+        await refreshAll();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+
+    // Add Camera Drawer
+    function openAddCameraDrawer() {
+      document.getElementById("add-camera-drawer").classList.remove("hidden");
+    }
+    function closeAddCameraDrawer() {
+      document.getElementById("add-camera-drawer").classList.add("hidden");
+    }
+
+    document.getElementById("add-camera-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       try {
-        const res = await apiFetch("/api/v1/cameras", {
+        const created = await api("/api/v1/cameras", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            name: document.getElementById("camName").value.trim(),
-            branch_name: document.getElementById("camBranch").value.trim(),
-            rtsp_url: document.getElementById("camRtsp").value.trim(),
-            alert_channel: document.getElementById("camChannel").value.trim() || null,
-            rules_enabled: ["no_gloves"],
-            shadow_mode: document.getElementById("camShadow").checked,
+            branch_name: document.getElementById("cam-branch-input").value.trim(),
+            name: document.getElementById("cam-name-input").value.trim(),
+            rtsp_url: document.getElementById("cam-rtsp-input").value.trim(),
+            alert_channel: document.getElementById("cam-channel-input").value.trim() || null,
+            shadow_mode: document.getElementById("cam-shadow-input").checked,
+            is_active: true,
           }),
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || "Failed to register camera");
-        showToast(`Camera "${data.name}" registered`);
+        closeAddCameraDrawer();
         e.target.reset();
-        await loadCameras();
+        showToast(`Camera "${created.name}" added`, "success");
+        await refreshAll();
+        openCameraDetail(created.id);
       } catch (err) {
-        showToast(err.message, true);
+        showToast(err.message, "error");
       }
+    });
+
+    // =====================================================================
+    // PAGE 4: ALERT CHANNELS
+    // =====================================================================
+    function renderChannelsSelect() {
+      const sel = document.getElementById("channel-camera-select");
+      if (!state.cameras.length) {
+        sel.innerHTML = `<option value="">No cameras available</option>`;
+        return;
+      }
+      sel.innerHTML = state.cameras.map((c) => `<option value="${c.id}">${escapeHtml(c.branch_name)} — ${escapeHtml(c.name)}</option>`).join("");
+      loadSelectedCameraChannel();
     }
 
-    async function patchCamera(id, patch) {
+    function loadSelectedCameraChannel() {
+      const id = Number(document.getElementById("channel-camera-select").value);
+      const cam = state.cameras.find((c) => c.id === id);
+      if (!cam) return;
+      document.getElementById("channel-url-input").value = cam.alert_channel || "";
+      document.getElementById("channel-active-chk").checked = cam.is_active;
+      document.getElementById("channel-shadow-chk").checked = cam.shadow_mode;
+    }
+
+    async function saveCameraChannel() {
+      const id = Number(document.getElementById("channel-camera-select").value);
+      if (!id) return;
       try {
-        const res = await apiFetch(`/api/v1/cameras/${id}`, {
+        await api(`/api/v1/cameras/${id}`, {
           method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(patch),
+          body: JSON.stringify({
+            alert_channel: document.getElementById("channel-url-input").value.trim() || null,
+            is_active: document.getElementById("channel-active-chk").checked,
+            shadow_mode: document.getElementById("channel-shadow-chk").checked,
+          }),
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || "Failed to update camera");
-        showToast(`Camera #${id} updated`);
-        await loadCameras();
+        showToast("Channel settings saved", "success");
+        await refreshAll();
       } catch (err) {
-        showToast(err.message, true);
+        showToast(err.message, "error");
       }
     }
 
-    async function loadCamerasForSelect() {
+    // =====================================================================
+    // PAGE 5: PROFILE & PASSWORD SETTINGS
+    // =====================================================================
+    document.getElementById("profile-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
       try {
-        const res = await apiFetch("/api/v1/cameras");
-        if (!res.ok) return;
-        const cams = await res.json();
-        const sel = document.getElementById("jobCameraSelect");
-        sel.innerHTML = `<option value="">Auto (Clip Uploads Camera)</option>` +
-          cams.map((c) => `<option value="${c.id}">${c.name} (${c.branch_name})</option>`).join("");
-      } catch (_) {}
+        const updated = await api("/api/v1/auth/me", {
+          method: "PATCH",
+          body: JSON.stringify({ full_name: document.getElementById("profile-fullname").value.trim() }),
+        });
+        state.user = updated;
+        syncUserUI();
+        showToast("Profile updated", "success");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+
+    document.getElementById("password-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const nw = document.getElementById("pw-new").value;
+      const cf = document.getElementById("pw-confirm").value;
+      if (nw !== cf) {
+        showToast("New passwords do not match", "error");
+        return;
+      }
+      try {
+        await api("/api/v1/auth/change-password", {
+          method: "POST",
+          body: JSON.stringify({
+            current_password: document.getElementById("pw-current").value,
+            new_password: nw,
+          }),
+        });
+        e.target.reset();
+        showToast("Password updated successfully", "success");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+
+    // =====================================================================
+    // HLS LIVE PLAYER + STREAM SIMULATOR (TESTING)
+    // =====================================================================
+    const activeHlsInstances = [];
+    function destroyAllHls() {
+      const hud = document.getElementById("cam-hud-viewport");
+      if (hud) delete hud.dataset.activeHls;
+      while (activeHlsInstances.length) {
+        const inst = activeHlsInstances.pop();
+        try { inst.destroy(); } catch {}
+      }
     }
 
-    async function loadJobs() {
-      try {
-        const res = await apiFetch("/api/v1/jobs?limit=20");
-        const data = await res.json();
-        const jobs = data.items || [];
-        const list = document.getElementById("jobsList");
-        if (!jobs.length) {
-          list.innerHTML = `<div class="card rounded-2xl p-5 text-xs" style="color: var(--muted);">No clip jobs submitted yet.</div>`;
-          return;
-        }
-        const hasActive = jobs.some((j) => j.status === "pending" || j.status === "processing");
-        if (hasActive && !state.jobsPollTimer) {
-          state.jobsPollTimer = setInterval(loadJobs, 3000);
-        } else if (!hasActive && state.jobsPollTimer) {
-          clearInterval(state.jobsPollTimer);
-          state.jobsPollTimer = null;
-        }
+    function extractMediaMtxPath(rtspUrl) {
+      const m = String(rtspUrl || "").match(/^rtsp:\/\/[^/]+:8554\/([^?\s#]+)/i);
+      return m ? m[1] : null;
+    }
 
-        jobs.filter((j) => j.status === "failed").forEach((j) => {
-          logSystemEvent("error", `Clip Job #${j.id}`, `Job "${j.title}" failed during processing`);
+    function attachHlsPlayer(videoEl, hlsUrl, onUnavailable) {
+      if (!videoEl) return;
+      if (window.Hls && Hls.isSupported()) {
+        const hls = new Hls({
+          lowLatencyMode: false,
+          liveSyncDurationCount: 3,
+          liveMaxLatencyDurationCount: 6,
+          maxBufferLength: 15,
+          backBufferLength: 10,
         });
+        activeHlsInstances.push(hls);
+        let retries = 0;
+        hls.on(Hls.Events.ERROR, (_e, data) => {
+          if (data.fatal) {
+            if (retries < 4) {
+              retries++;
+              setTimeout(() => {
+                hls.loadSource(hlsUrl);
+              }, 1200);
+            } else if (onUnavailable) {
+              hls.destroy();
+              onUnavailable();
+            }
+          }
+        });
+        hls.loadSource(hlsUrl);
+        hls.attachMedia(videoEl);
+      } else if (videoEl.canPlayType("application/vnd.apple.mpegurl")) {
+        videoEl.src = hlsUrl;
+        videoEl.onerror = () => onUnavailable && onUnavailable();
+      } else if (onUnavailable) {
+        onUnavailable();
+      }
+    }
 
-        list.innerHTML = jobs.map((j) => `
-          <div class="card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+    async function loadSimulator() {
+      destroyAllHls();
+      try {
+        const [samplesResp, streams] = await Promise.all([
+          api("/api/v1/simulator/samples"),
+          api("/api/v1/simulator/streams"),
+        ]);
+        const samples = samplesResp.samples || [];
+        const sel = document.getElementById("sim-sample-select");
+        if (samples.length) {
+          sel.innerHTML = samples.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
+        }
+        renderSimulatedStreams(streams || []);
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+
+    function renderSimulatedStreams(streams) {
+      const grid = document.getElementById("sim-streams-grid");
+      if (!streams.length) {
+        grid.innerHTML = `<div class="ws-card col-span-full p-8 text-center text-xs text-slate-400">No simulated streams running. Generate a live RTSP link above to start testing.</div>`;
+        return;
+      }
+      grid.innerHTML = streams.map((s) => `
+        <div class="ws-card overflow-hidden flex flex-col justify-between">
+          <div class="relative h-44 bg-slate-950">
+            <video id="sim-vid-${escapeHtml(s.stream_name)}" autoplay muted playsinline class="w-full h-full object-cover"></video>
+            <span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full bg-slate-950/80 border border-emerald-500/40 font-mono text-[10px] text-emerald-400 flex items-center gap-1.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              LIVE · ${escapeHtml(s.stream_name)}
+            </span>
+          </div>
+          <div class="p-4 space-y-3">
             <div>
-              <p class="font-bold text-sm">#${j.id} · ${j.title}</p>
-              <p class="text-xs mt-0.5" style="color: var(--muted);">${j.video_source}</p>
+              <p class="text-[11px] text-slate-500">Source: <strong class="text-slate-700">${escapeHtml(s.source_label)}</strong></p>
+              <div class="mt-1.5 flex items-center gap-1.5 bg-slate-100 border border-slate-200 rounded-lg px-2.5 py-1.5">
+                <code class="font-mono text-[11px] text-slate-800 truncate flex-1">${escapeHtml(s.rtsp_url)}</code>
+                <button onclick="copyRtspLink('${escapeHtml(s.rtsp_url)}')" class="text-[11px] font-semibold text-emerald-700 hover:text-emerald-800 shrink-0">Copy</button>
+              </div>
             </div>
             <div class="flex items-center gap-2">
-              <span class="pill ${j.status === "completed" ? "pill-ok" : j.status === "failed" ? "pill-confirmed" : "pill-pending"}">${j.status}</span>
-              ${j.status === "completed" ? `<button onclick="switchView('inbox')" class="btn-ghost">View Violations</button>` : ""}
+              <button onclick="addSimulatedCamera('${escapeHtml(s.rtsp_url)}', '${escapeHtml(s.stream_name)}')" class="flex-1 py-2 rounded-xl bg-[#0B1120] hover:bg-slate-800 text-white text-xs font-semibold transition">
+                Add as Camera →
+              </button>
+              <button onclick="stopSimulatedStream('${escapeHtml(s.stream_name)}')" class="px-3 py-2 rounded-xl bg-red-50 border border-red-200 hover:bg-red-100 text-red-700 text-xs font-semibold transition">
+                Stop
+              </button>
             </div>
           </div>
-        `).join("");
-      } catch (err) {
-        showToast(err.message, true);
-      }
+        </div>
+      `).join("");
+
+      streams.forEach((s) => {
+        attachHlsPlayer(document.getElementById(`sim-vid-${s.stream_name}`), s.hls_url);
+      });
     }
 
-    async function handleClipUpload(e) {
+    document.getElementById("sim-form").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const form = new FormData();
-      form.append("title", document.getElementById("jobTitle").value.trim());
-      const camId = document.getElementById("jobCameraSelect").value;
-      if (camId) form.append("camera_id", camId);
-      form.append("file", document.getElementById("jobFile").files[0]);
+      const fd = new FormData();
+      const name = document.getElementById("sim-name-input").value.trim();
+      if (name) fd.append("stream_name", name);
+      const fileInput = document.getElementById("sim-file-input");
+      if (fileInput.files.length) {
+        fd.append("file", fileInput.files[0]);
+      } else {
+        fd.append("sample_name", document.getElementById("sim-sample-select").value);
+      }
       try {
-        const res = await apiFetch("/api/v1/jobs/upload", { method: "POST", body: form });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || "Upload failed");
-        logSystemEvent("info", `Clip Job #${data.id}`, `Queued "${data.title}" (202 Accepted)`);
-        showToast(`Clip uploaded as Job #${data.id}`);
-        e.target.reset();
-        await loadJobs();
+        const res = await api("/api/v1/simulator/streams", { method: "POST", body: fd });
+        showToast(`Live RTSP ready: ${res.rtsp_url}`, "success");
+        document.getElementById("sim-name-input").value = "";
+        fileInput.value = "";
+        await loadSimulator();
       } catch (err) {
-        showToast(err.message, true);
+        showToast(err.message, "error");
+      }
+    });
+
+    async function stopSimulatedStream(streamName) {
+      try {
+        await api(`/api/v1/simulator/streams/${encodeURIComponent(streamName)}`, { method: "DELETE" });
+        showToast(`Stopped stream "${streamName}"`);
+        await loadSimulator();
+      } catch (err) {
+        showToast(err.message, "error");
       }
     }
 
-    async function loadHealth() {
-      try {
-        const res = await fetch("/health/ready");
-        const data = await res.json();
-        document.getElementById("healthApi").innerHTML = res.ok
-          ? `<span class="pill pill-ok">Ready</span>`
-          : `<span class="pill pill-confirmed">Degraded</span>`;
-        document.getElementById("healthDb").innerHTML = data.checks?.database === "ok"
-          ? `<span class="pill pill-ok">Connected</span>`
-          : `<span class="pill pill-confirmed">Unavailable</span>`;
-        document.getElementById("healthRedis").innerHTML = data.checks?.redis === "ok"
-          ? `<span class="pill pill-ok">Connected</span>`
-          : `<span class="pill pill-confirmed">Unavailable</span>`;
-        if (!res.ok) logSystemEvent("error", "/health/ready", data.detail || "Readiness check failed");
-      } catch (err) {
-        logSystemEvent("error", "/health/ready", err.message);
+    function copyRtspLink(url) {
+      navigator.clipboard?.writeText(url);
+      showToast("RTSP link copied to clipboard", "success");
+    }
+
+    function addSimulatedCamera(rtspUrl, streamName) {
+      openAddCameraDrawer();
+      document.getElementById("cam-rtsp-input").value = rtspUrl;
+      if (!document.getElementById("cam-name-input").value) {
+        document.getElementById("cam-name-input").value = `Simulated ${streamName}`;
       }
     }
 
-    bootstrapApp();
+    // Boot
+    (async function init() {
+      if (state.token) {
+        try {
+          const me = await api("/api/v1/auth/me");
+          enterApp(state.token, me);
+        } catch {
+          logout(true);
+        }
+      }
+    })();
   </script>
 </body>
 </html>

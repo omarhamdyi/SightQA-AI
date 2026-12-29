@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from sightqa.api.camera_schemas import CameraCreate, CameraResponse, CameraUpdate
+from sightqa.api.deps import get_redis_store
 from sightqa.api.routers.auth import get_current_user, require_roles
 from sightqa.db.models import User
 from sightqa.db.session import get_db
+from sightqa.infra.redis_client import InMemoryRedisStore, RedisStore
 from sightqa.repositories.camera_repository import CameraRepository
 
 router = APIRouter(prefix="/api/v1/cameras", tags=["Cameras"])
@@ -68,3 +72,26 @@ def update_camera(
         **payload.model_dump(exclude_unset=True),
     )
     return CameraResponse.model_validate(updated)
+
+
+@router.delete("/{camera_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_camera(
+    camera_id: int,
+    _: User = Depends(require_roles("admin")),
+    repo: CameraRepository = Depends(get_camera_repository),
+    cache: RedisStore | InMemoryRedisStore = Depends(get_redis_store),
+) -> None:
+    """Delete a camera and cascade-remove its linked violations and video jobs (admin only)."""
+    camera = repo.get_by_id(camera_id)
+    if camera is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Camera {camera_id} not found",
+        )
+    snapshot_paths = repo.delete(camera)
+    for snap in snapshot_paths:
+        try:
+            Path(snap).unlink(missing_ok=True)
+        except OSError:
+            pass
+    cache.delete_prefix("violations:")

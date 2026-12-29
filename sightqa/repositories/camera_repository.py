@@ -60,3 +60,12 @@ class CameraRepository:
         self._db.commit()
         self._db.refresh(camera)
         return camera
+
+    def delete(self, camera: Camera) -> list[str]:
+        """Delete a camera along with its linked jobs and violations; return snapshot paths."""
+        snapshot_paths = [v.snapshot_path for v in camera.violations if v.snapshot_path]
+        for job in list(camera.jobs):
+            self._db.delete(job)
+        self._db.delete(camera)
+        self._db.commit()
+        return snapshot_paths
