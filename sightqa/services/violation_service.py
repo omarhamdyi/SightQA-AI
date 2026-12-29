@@ -42,6 +42,8 @@ class ViolationService:
         *,
         status_filter: str | None = None,
         camera_id: int | None = None,
+        organization_id: int | None = None,
+        include_deleted_cameras: bool = False,
         rule_type: str | None = None,
         severity: str | None = None,
         limit: int = 50,
@@ -51,6 +53,8 @@ class ViolationService:
         return self._repo.list_filtered(
             status=status_filter,
             camera_id=camera_id,
+            organization_id=organization_id,
+            include_deleted_cameras=include_deleted_cameras,
             rule_type=rule_type,
             severity=severity,
             limit=limit,
@@ -88,6 +92,7 @@ class ViolationService:
                 {
                     "violation_id": saved.id,
                     "camera_id": saved.camera_id,
+                    "organization_name": camera.organization.name if camera.organization else None,
                     "camera_name": camera.name,
                     "branch_name": camera.branch_name,
                     "alert_channel": camera.alert_channel,
@@ -96,6 +101,7 @@ class ViolationService:
                     "confidence": saved.confidence,
                     "snapshot_path": saved.snapshot_path,
                     "staff_note": saved.staff_note,
+                    "detected_at": saved.created_at.isoformat() if saved.created_at else None,
                 }
             )
         return saved
@@ -136,6 +142,6 @@ class ViolationService:
         self._invalidate_cache()
         return saved
 
-    def get_stats(self) -> dict[str, object]:
+    def get_stats(self, *, organization_id: int | None = None) -> dict[str, object]:
         """Return aggregated violation statistics."""
-        return self._repo.get_stats()
+        return self._repo.get_stats(organization_id=organization_id)

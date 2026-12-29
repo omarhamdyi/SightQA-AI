@@ -232,3 +232,53 @@ def test_process_clip_job_without_camera_id_auto_attaches_and_completes(
     assert job.camera_id is not None
     assert db_session.query(Violation).count() == 1
     assert db_session.query(Detection).filter(Detection.job_id == job.id).count() == 2
+
+
+def test_notification_dispatcher_uses_per_camera_alert_channel(tmp_path: Path) -> None:
+    snap = tmp_path / "alert_per_cam.jpg"
+    snap.write_bytes(_sample_jpeg_bytes())
+    captured_requests: list[tuple[str, str, bytes]] = []
+
+    def _mock_handler(request: httpx.Request) -> httpx.Response:
+        captured_requests.append((request.method, str(request.url), request.content))
+        return httpx.Response(200, json={"ok": True})
+
+    client = httpx.Client(transport=httpx.MockTransport(_mock_handler))
+    dispatcher = NotificationDispatcher(
+        http_client=client,
+        telegram_bot_token="123:ABC",
+        telegram_chat_id="",
+        webhook_url="",
+    )
+
+    tg_res = dispatcher.deliver(
+        {
+            "violation_id": 11,
+            "camera_id": 3,
+            "camera_name": "Kitchen 2",
+            "branch_name": "elra3i",
+            "alert_channel": "telegram://-100987654321",
+            "label": "Bare Hand",
+            "confidence": 0.91,
+            "snapshot_path": str(snap),
+        }
+    )
+    assert tg_res == {"webhook": False, "telegram": True}
+    assert captured_requests[0][0] == "POST"
+    assert captured_requests[0][1] == "https://api.telegram.org/bot123:ABC/sendPhoto"
+    assert b"-100987654321" in captured_requests[0][2]
+
+    wh_res = dispatcher.deliver(
+        {
+            "violation_id": 12,
+            "camera_id": 3,
+            "camera_name": "Kitchen 2",
+            "branch_name": "elra3i",
+            "alert_channel": "https://hooks.example.com/camera3",
+            "label": "Bare Hand",
+            "confidence": 0.88,
+            "snapshot_path": str(snap),
+        }
+    )
+    assert wh_res == {"webhook": True, "telegram": False}
+    assert captured_requests[1][1] == "https://hooks.example.com/camera3"

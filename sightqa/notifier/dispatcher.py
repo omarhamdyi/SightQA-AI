@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -35,43 +36,72 @@ class NotificationDispatcher:
     def deliver(self, event: dict[str, Any]) -> dict[str, bool]:
         """Deliver an escalation event to configured Webhook and/or Telegram targets."""
         results: dict[str, bool] = {"webhook": False, "telegram": False}
+        organization_name = str(event.get("organization_name") or "").strip()
         camera_name = event.get("camera_name", f"Camera #{event.get('camera_id')}")
         branch_name = event.get("branch_name", "Unknown Branch")
         label = event.get("label", "Bare Hand")
-        confidence = float(event.get("confidence", 0.0))
-        staff_note = event.get("staff_note") or "None"
+        staff_note = str(event.get("staff_note") or "").strip()
 
-        summary = (
-            f"SightQA Alert: {label} detected in {camera_name} ({branch_name})\n"
-            f"Confidence: {confidence:.0%} | QA Note: {staff_note}"
-        )
+        raw_ts = event.get("detected_at")
+        dt: datetime | None = None
+        if isinstance(raw_ts, str) and raw_ts.strip():
+            try:
+                dt = datetime.fromisoformat(raw_ts.strip().replace("Z", "+00:00"))
+            except ValueError:
+                dt = None
+        if dt is None:
+            dt = datetime.now(timezone.utc)
+        elif dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        timestamp_str = dt.astimezone(timezone.utc).strftime("%b %d, %Y · %I:%M %p UTC")
 
-        if self._webhook_url:
+        lines = [f"🚨 SightQA Alert — {label}"]
+        if organization_name:
+            lines.append(f"Restaurant: {organization_name}")
+        lines.append(f"Branch: {branch_name}")
+        lines.append(f"Camera: {camera_name}")
+        lines.append(f"Time: {timestamp_str}")
+        if staff_note:
+            lines.append(f"Note: {staff_note}")
+        summary = "\n".join(lines)
+
+        alert_channel = str(event.get("alert_channel") or "").strip()
+        target_webhook = self._webhook_url
+        target_chat_id = self._telegram_chat_id
+        if alert_channel.startswith("telegram://"):
+            target_chat_id = alert_channel.removeprefix("telegram://").strip()
+        elif alert_channel.startswith(("http://", "https://")):
+            target_webhook = alert_channel
+        elif alert_channel and alert_channel.lstrip("-").isdigit():
+            target_chat_id = alert_channel
+
+        if target_webhook:
             resp = self._client.post(
-                self._webhook_url,
+                target_webhook,
                 json={**event, "message": summary},
             )
             resp.raise_for_status()
             results["webhook"] = True
 
-        if self._telegram_bot_token and self._telegram_chat_id:
+        if self._telegram_bot_token and target_chat_id:
             snapshot_path = Path(str(event.get("snapshot_path", "")))
             base_url = f"https://api.telegram.org/bot{self._telegram_bot_token}"
             if snapshot_path.is_file():
                 with snapshot_path.open("rb") as photo_file:
                     resp = self._client.post(
                         f"{base_url}/sendPhoto",
-                        data={"chat_id": self._telegram_chat_id, "caption": summary},
+                        data={"chat_id": target_chat_id, "caption": summary},
                         files={"photo": (snapshot_path.name, photo_file, "image/jpeg")},
                     )
             else:
                 resp = self._client.post(
                     f"{base_url}/sendMessage",
-                    json={"chat_id": self._telegram_chat_id, "text": summary},
+                    json={"chat_id": target_chat_id, "text": summary},
                 )
             resp.raise_for_status()
             results["telegram"] = True
 
+        logger.info("Delivered violation #%s alert -> %s", event.get("violation_id"), results)
         return results
 
 
