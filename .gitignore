@@ -9,10 +9,19 @@ wheels/
 # Virtual environments
 .venv
 
+# OS & tool caches
+.DS_Store
+.mypy_cache/
+.ruff_cache/
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Runtime artifacts & logs
 samples/error_report.log
 storage/
-.env
-
 uploads/
 .coverage
 .pytest_cache/
@@ -21,4 +30,11 @@ uploads/
 raw_videos/
 samples/demo_videos/
 samples/*.mp4
+weights/
 *.pt
+
+# Internal dev guidance & planning notes (kept locally)
+SLICES_ROADMAP.md
+sightqa/web/AUTH_UI_PLAN.md
+docs/AI_FEASIBILITY_SPIKE.md
+docs/assets/spike/
