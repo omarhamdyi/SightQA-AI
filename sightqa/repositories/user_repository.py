@@ -30,6 +30,7 @@ class UserRepository:
         email: str,
         hashed_password: str,
         role: str = "user",
+        organization_id: int | None = None,
     ) -> User:
         """Persist and return a new User record."""
         user = User(
@@ -37,11 +38,22 @@ class UserRepository:
             email=email.lower(),
             hashed_password=hashed_password,
             role=role,
+            organization_id=organization_id,
         )
         self._db.add(user)
         self._db.commit()
         self._db.refresh(user)
         return user
+
+    def list_by_organization(self, organization_id: int) -> list[User]:
+        """List all users belonging to an organization ordered by id."""
+        stmt = select(User).where(User.organization_id == organization_id).order_by(User.id.asc())
+        return list(self._db.scalars(stmt).all())
+
+    def delete(self, user: User) -> None:
+        """Delete a User record."""
+        self._db.delete(user)
+        self._db.commit()
 
     def update_profile(self, user: User, *, full_name: str) -> User:
         """Update and persist the user's profile name."""

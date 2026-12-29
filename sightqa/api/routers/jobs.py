@@ -42,7 +42,7 @@ def get_job_service(db: Session = Depends(get_db)) -> JobService:
 
 
 def _is_admin(user: User) -> bool:
-    return user.role == "admin"
+    return user.role in {"admin", "super_admin"}
 
 
 def _handle_job_error(exc: Exception) -> HTTPException:
@@ -112,10 +112,40 @@ def list_jobs(
     offset: int = Query(default=0, ge=0),
     job_status: JobStatus | None = Query(default=None, alias="status"),
     sort: Literal["asc", "desc"] = Query(default="desc"),
+    db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
     service: JobService = Depends(get_job_service),
 ) -> JobListResponse:
-    """List video analysis jobs belonging to the authenticated user (admins see all)."""
+    """List video analysis jobs scoped by organization (or owner for standalone users)."""
+    if current_user.role == "super_admin":
+        return service.list_jobs(
+            limit=limit,
+            offset=offset,
+            job_status=job_status,
+            sort=sort,
+            owner_id=None,
+        )
+    if current_user.organization_id is not None:
+        from sightqa.db.models import Job
+
+        filters = [User.organization_id == current_user.organization_id]
+        if job_status is not None:
+            filters.append(Job.status == job_status.value)
+        order_col = Job.created_at.desc() if sort == "desc" else Job.created_at.asc()
+        stmt = (
+            select(Job)
+            .join(User, Job.owner_id == User.id)
+            .where(*filters)
+            .order_by(order_col)
+        )
+        all_items = list(db.scalars(stmt).all())
+        page = all_items[offset : offset + limit]
+        return JobListResponse(
+            total=len(all_items),
+            limit=limit,
+            offset=offset,
+            items=[JobResponse.model_validate(j) for j in page],
+        )
     owner_filter = None if _is_admin(current_user) else current_user.id
     return service.list_jobs(
         limit=limit,

@@ -10,12 +10,39 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sightqa.db.session import Base
 
 
+class Organization(Base):
+    """Tenant organization (restaurant / hospitality brand) owning isolated cameras and users."""
+
+    __tablename__ = "organizations"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+    )
+
+    users: Mapped[list[User]] = relationship(back_populates="organization")
+    cameras: Mapped[list[Camera]] = relationship(
+        back_populates="organization",
+        cascade="all, delete-orphan",
+    )
+
+
 class User(Base):
     """Registered user account authenticated via JWT."""
 
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    organization_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("organizations.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     full_name: Mapped[str] = mapped_column(String(100), nullable=False)
     email: Mapped[str] = mapped_column(String(255), nullable=False, unique=True, index=True)
     hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
@@ -26,6 +53,7 @@ class User(Base):
         default=lambda: datetime.now(timezone.utc),
     )
 
+    organization: Mapped[Organization | None] = relationship(back_populates="users")
     jobs: Mapped[list[Job]] = relationship(
         back_populates="owner",
         cascade="all, delete-orphan",
@@ -41,6 +69,12 @@ class Camera(Base):
     __tablename__ = "cameras"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    organization_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
+    )
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     branch_name: Mapped[str] = mapped_column(String(120), nullable=False)
     rtsp_url: Mapped[str] = mapped_column(String(500), nullable=False)
@@ -52,12 +86,19 @@ class Camera(Base):
     )
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, index=True)
     shadow_mode: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    deleted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+        default=None,
+        index=True,
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
         default=lambda: datetime.now(timezone.utc),
     )
 
+    organization: Mapped[Organization | None] = relationship(back_populates="cameras")
     jobs: Mapped[list[Job]] = relationship(back_populates="camera")
     violations: Mapped[list[Violation]] = relationship(
         back_populates="camera",

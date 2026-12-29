@@ -15,11 +15,14 @@ from sightqa.api.deps import get_redis_store
 from sightqa.api.routers.auth import router as auth_router
 from sightqa.api.routers.cameras import router as cameras_router
 from sightqa.api.routers.jobs import router as jobs_router
+from sightqa.api.routers.platform import router as platform_router
 from sightqa.api.routers.simulator import router as simulator_router
+from sightqa.api.routers.team import router as team_router
 from sightqa.api.routers.violations import router as violations_router
+from sightqa.core.bootstrap import ensure_super_admin
 from sightqa.core.config import validate_production_secrets
 from sightqa.core.logging import setup_logging
-from sightqa.db.session import get_db
+from sightqa.db.session import SessionLocal, get_db
 from sightqa.infra.redis_client import InMemoryRedisStore, RedisStore
 from sightqa.services.stream_simulator import stream_simulator
 
@@ -30,8 +33,15 @@ WEB_INDEX_PATH = Path(__file__).resolve().parent.parent / "web" / "index.html"
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    """Validate production secrets on API startup and clean up simulator streams on shutdown."""
+    """Validate production secrets on API startup, bootstrap Super Admin, and clean up simulator."""
     validate_production_secrets()
+    db = SessionLocal()
+    try:
+        ensure_super_admin(db)
+    except Exception:
+        pass
+    finally:
+        db.close()
     try:
         yield
     finally:
@@ -50,6 +60,8 @@ app.include_router(cameras_router)
 app.include_router(violations_router)
 app.include_router(jobs_router)
 app.include_router(simulator_router)
+app.include_router(team_router)
+app.include_router(platform_router)
 
 
 @app.get("/", include_in_schema=False)

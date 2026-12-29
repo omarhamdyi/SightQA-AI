@@ -30,7 +30,7 @@ class CameraCreate(BaseModel):
     alert_channel: str | None = Field(default=None, max_length=500)
     rules_enabled: list[str] = Field(default_factory=lambda: ["no_gloves"])
     is_active: bool = True
-    shadow_mode: bool = True
+    shadow_mode: bool = False
 
     @field_validator("rules_enabled")
     @classmethod
@@ -70,6 +70,7 @@ class CameraResponse(BaseModel):
     rules_enabled: list[str]
     is_active: bool
     shadow_mode: bool
+    deleted_at: datetime | None = None
     created_at: datetime
 
     @field_validator("rtsp_url", mode="before")

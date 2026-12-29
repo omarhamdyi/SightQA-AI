@@ -20,7 +20,7 @@ from sightqa.api.auth_schemas import (
 )
 from sightqa.api.deps import get_redis_store
 from sightqa.core.security import create_access_token, decode_access_token, hash_password, verify_password
-from sightqa.db.models import User
+from sightqa.db.models import Organization, User
 from sightqa.db.session import get_db
 from sightqa.infra.redis_client import InMemoryRedisStore, RedisStore
 from sightqa.repositories.user_repository import UserRepository
@@ -33,6 +33,26 @@ bearer_scheme = HTTPBearer(auto_error=False)
 def get_user_repository(db: Session = Depends(get_db)) -> UserRepository:
     """Dependency factory returning a UserRepository."""
     return UserRepository(db)
+
+
+def _serialize_user(user: User) -> UserResponse:
+    return UserResponse(
+        id=user.id,
+        full_name=user.full_name,
+        email=user.email,
+        role=user.role,
+        organization_id=user.organization_id,
+        organization_name=user.organization.name if user.organization else None,
+        created_at=user.created_at,
+    )
+
+
+def _ensure_org_active(user: User) -> None:
+    if user.role != "super_admin" and user.organization is not None and not user.organization.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Organization is suspended. Contact platform support.",
+        )
 
 
 def get_current_user(
@@ -64,6 +84,7 @@ def get_current_user(
             detail="Account no longer exists",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    _ensure_org_active(user)
     return user
 
 
@@ -85,9 +106,10 @@ def require_roles(*allowed_roles: str) -> Callable[..., User]:
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
 def register(
     payload: UserRegister,
+    db: Session = Depends(get_db),
     repo: UserRepository = Depends(get_user_repository),
 ) -> TokenResponse:
-    """Create a new user account with a bcrypt-hashed password and return a JWT token."""
+    """Create a new user account (or self-serve Organization + Admin) and return a JWT token."""
     existing = repo.get_by_email(payload.email)
     if existing is not None:
         raise HTTPException(
@@ -95,15 +117,26 @@ def register(
             detail="An account with this email already exists",
         )
 
+    organization_id: int | None = None
+    assigned_role = payload.role
+    if payload.organization_name and payload.organization_name.strip():
+        org = Organization(name=payload.organization_name.strip(), is_active=True)
+        db.add(org)
+        db.commit()
+        db.refresh(org)
+        organization_id = org.id
+        assigned_role = "admin"
+
     user = repo.create(
         full_name=payload.full_name.strip(),
         email=str(payload.email).lower(),
         hashed_password=hash_password(payload.password),
-        role=payload.role,
+        role=assigned_role,
+        organization_id=organization_id,
     )
     token = create_access_token(subject=str(user.id))
-    logger.info("Registered user id=%s email=%s", user.id, user.email)
-    return TokenResponse(access_token=token, user=UserResponse.model_validate(user))
+    logger.info("Registered user id=%s email=%s org_id=%s", user.id, user.email, organization_id)
+    return TokenResponse(access_token=token, user=_serialize_user(user))
 
 
 @router.post("/login", response_model=TokenResponse)
@@ -133,15 +166,16 @@ def login(
             detail="Incorrect email or password",
         )
 
+    _ensure_org_active(user)
     token = create_access_token(subject=str(user.id))
     logger.info("User logged in id=%s", user.id)
-    return TokenResponse(access_token=token, user=UserResponse.model_validate(user))
+    return TokenResponse(access_token=token, user=_serialize_user(user))
 
 
 @router.get("/me", response_model=UserResponse)
 def get_me(current_user: User = Depends(get_current_user)) -> UserResponse:
     """Return the currently authenticated user's profile."""
-    return UserResponse.model_validate(current_user)
+    return _serialize_user(current_user)
 
 
 @router.patch("/me", response_model=UserResponse)
@@ -152,7 +186,7 @@ def update_me(
 ) -> UserResponse:
     """Update the currently authenticated user's profile name."""
     updated = repo.update_profile(current_user, full_name=payload.full_name.strip())
-    return UserResponse.model_validate(updated)
+    return _serialize_user(updated)
 
 
 @router.post("/change-password")

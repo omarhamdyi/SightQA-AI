@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     inference_grpc_target: str = "localhost:50051"
     storage_dir: str = "storage"
     uploads_dir: str = "uploads"
-    cooldown_seconds: int = 120
+    cooldown_seconds: int = 15
     gloves_confidence_threshold: float = 0.25
     telegram_bot_token: str = ""
     telegram_chat_id: str = ""

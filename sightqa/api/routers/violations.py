@@ -39,20 +39,39 @@ def get_violation_service(
     return ViolationService(ViolationRepository(db), publisher=publisher, cache=cache)
 
 
+def _org_scope(user: User) -> int | None:
+    return None if user.role == "super_admin" else user.organization_id
+
+
+def _ensure_violation_tenant(violation: object, user: User) -> None:
+    org_id = _org_scope(user)
+    if org_id is not None:
+        cam = getattr(violation, "camera", None)
+        if cam is None or getattr(cam, "organization_id", None) != org_id:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Violation not found",
+            )
+
+
 @router.get("", response_model=list[ViolationResponse])
 def list_violations(
     status_filter: str | None = Query(default=None, alias="status"),
     camera_id: int | None = Query(default=None),
+    include_deleted_cameras: bool = Query(default=False),
     rule_type: str | None = Query(default=None),
     severity: str | None = Query(default=None),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
-    _: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
     service: ViolationService = Depends(get_violation_service),
     cache: RedisStore | InMemoryRedisStore = Depends(get_redis_store),
 ) -> list[ViolationResponse]:
-    """List violations with Redis cache-aside (30s TTL) and optional filters."""
-    cache_key = f"violations:list:{status_filter}:{camera_id}:{rule_type}:{severity}:{limit}:{offset}"
+    """List violations with Redis cache-aside (30s TTL) scoped by organization."""
+    org_id = _org_scope(current_user)
+    prefix = f"violations:org:{org_id}" if org_id is not None else "violations"
+    suffix = ":all" if include_deleted_cameras else ""
+    cache_key = f"{prefix}:list:{status_filter}:{camera_id}:{rule_type}:{severity}:{limit}:{offset}{suffix}"
     cached = cache.get_json(cache_key)
     if cached is not None:
         return [ViolationResponse(**row) for row in cached]
@@ -60,6 +79,8 @@ def list_violations(
     items = service.list_violations(
         status_filter=status_filter,
         camera_id=camera_id,
+        organization_id=org_id,
+        include_deleted_cameras=include_deleted_cameras,
         rule_type=rule_type,
         severity=severity,
         limit=limit,
@@ -72,11 +93,11 @@ def list_violations(
 
 @router.get("/stats", response_model=ViolationStatsResponse)
 def get_violation_stats(
-    _: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
     service: ViolationService = Depends(get_violation_service),
 ) -> ViolationStatsResponse:
     """Return aggregated compliance counts and QA confirmation rate."""
-    return ViolationStatsResponse(**service.get_stats())
+    return ViolationStatsResponse(**service.get_stats(organization_id=_org_scope(current_user)))
 
 
 @router.get("/export")
@@ -84,13 +105,14 @@ def export_violations(
     export_format: Literal["json", "csv"] = Query(default="json", alias="format"),
     status_filter: str | None = Query(default=None, alias="status"),
     camera_id: int | None = Query(default=None),
-    _: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
     service: ViolationService = Depends(get_violation_service),
 ) -> Response:
     """Export filtered violations as JSON or downloadable CSV."""
     items = service.list_violations(
         status_filter=status_filter,
         camera_id=camera_id,
+        organization_id=_org_scope(current_user),
         limit=1000,
         offset=0,
     )
@@ -133,11 +155,12 @@ def export_violations(
 @router.get("/{violation_id}/snapshot")
 def get_violation_snapshot(
     violation_id: int,
-    _: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
     service: ViolationService = Depends(get_violation_service),
 ) -> FileResponse:
     """Serve the annotated evidence snapshot image for a violation."""
     violation = service.get_violation(violation_id)
+    _ensure_violation_tenant(violation, current_user)
     path = Path(violation.snapshot_path)
     if not path.is_file():
         raise HTTPException(
@@ -151,10 +174,11 @@ def get_violation_snapshot(
 def confirm_violation(
     violation_id: int,
     payload: ViolationConfirmRequest | None = None,
-    current_user: User = Depends(require_roles("qa_reviewer", "admin")),
+    current_user: User = Depends(require_roles("qa_reviewer", "admin", "super_admin")),
     service: ViolationService = Depends(get_violation_service),
 ) -> ViolationResponse:
-    """Confirm a pending violation (`qa_reviewer` or `admin`)."""
+    """Confirm a pending violation (`qa_reviewer`, `admin`, or `super_admin`)."""
+    _ensure_violation_tenant(service.get_violation(violation_id), current_user)
     note = payload.staff_note if payload else None
     updated = service.confirm(violation_id, reviewer_id=current_user.id, staff_note=note)
     return ViolationResponse.model_validate(updated)
@@ -164,10 +188,11 @@ def confirm_violation(
 def dismiss_violation(
     violation_id: int,
     payload: ViolationDismissRequest | None = None,
-    current_user: User = Depends(require_roles("qa_reviewer", "admin")),
+    current_user: User = Depends(require_roles("qa_reviewer", "admin", "super_admin")),
     service: ViolationService = Depends(get_violation_service),
 ) -> ViolationResponse:
-    """Dismiss a pending violation as a false alarm (`qa_reviewer` or `admin`)."""
+    """Dismiss a pending violation as a false alarm (`qa_reviewer`, `admin`, or `super_admin`)."""
+    _ensure_violation_tenant(service.get_violation(violation_id), current_user)
     note = payload.staff_note if payload else None
     updated = service.dismiss(violation_id, reviewer_id=current_user.id, staff_note=note)
     return ViolationResponse.model_validate(updated)
@@ -177,9 +202,10 @@ def dismiss_violation(
 def log_manager_action(
     violation_id: int,
     payload: ViolationActionRequest,
-    _: User = Depends(require_roles("branch_manager", "admin")),
+    current_user: User = Depends(require_roles("branch_manager", "admin", "super_admin")),
     service: ViolationService = Depends(get_violation_service),
 ) -> ViolationResponse:
-    """Log corrective/disciplinary action for a confirmed violation (`branch_manager` or `admin`)."""
+    """Log corrective/disciplinary action for a confirmed violation."""
+    _ensure_violation_tenant(service.get_violation(violation_id), current_user)
     updated = service.log_action(violation_id, manager_action=payload.manager_action)
     return ViolationResponse.model_validate(updated)

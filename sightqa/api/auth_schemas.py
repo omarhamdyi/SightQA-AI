@@ -9,11 +9,12 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
 class UserRegister(BaseModel):
-    """Payload for registering a new user account."""
+    """Payload for registering a new user account (or self-serve organization)."""
 
     full_name: str = Field(..., min_length=2, max_length=100, examples=["Omar Hamdy"])
     email: EmailStr = Field(..., examples=["omar@sightqa.ai"])
     password: str = Field(..., min_length=8, max_length=72)
+    organization_name: str | None = Field(default=None, min_length=2, max_length=120)
     role: Literal["admin", "qa_reviewer", "branch_manager", "user"] = "user"
 
 
@@ -31,6 +32,8 @@ class UserResponse(BaseModel):
     full_name: str
     email: str
     role: str = "user"
+    organization_id: int | None = None
+    organization_name: str | None = None
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
