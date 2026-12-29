@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import subprocess
 import tempfile
 import threading
@@ -49,14 +50,18 @@ class VisionWorker:
         self._conf_threshold = conf_threshold
 
     @staticmethod
-    def _get_or_create_upload_camera(db: Session) -> Camera:
-        """Return the shared virtual camera used for on-demand `.mp4` clip uploads."""
-        existing = db.scalar(
-            select(Camera).where(Camera.rtsp_url == UPLOAD_CAMERA_RTSP_URL)
-        )
+    def _get_or_create_upload_camera(db: Session, *, organization_id: int | None = None) -> Camera:
+        """Return the virtual camera used for on-demand `.mp4` clip uploads, scoped per org."""
+        stmt = select(Camera).where(Camera.rtsp_url == UPLOAD_CAMERA_RTSP_URL)
+        if organization_id is not None:
+            stmt = stmt.where(Camera.organization_id == organization_id)
+        else:
+            stmt = stmt.where(Camera.organization_id.is_(None))
+        existing = db.scalar(stmt)
         if existing is not None:
             return existing
         cam = Camera(
+            organization_id=organization_id,
             name="On-Demand Clip Uploads",
             branch_name="Uploaded Clips",
             rtsp_url=UPLOAD_CAMERA_RTSP_URL,
@@ -173,7 +178,8 @@ class VisionWorker:
                 logger.warning("Clip job_id=%s not found", job_id)
                 return 0
             if job.camera_id is None:
-                upload_cam = self._get_or_create_upload_camera(db)
+                org_id = job.owner.organization_id if job.owner is not None else None
+                upload_cam = self._get_or_create_upload_camera(db, organization_id=org_id)
                 job.camera_id = upload_cam.id
             job.status = "processing"
             db.commit()
@@ -195,7 +201,7 @@ class VisionWorker:
                         "-i",
                         video_source,
                         "-vf",
-                        "fps=0.5,scale=640:480",
+                        "fps=0.5,scale=1280:-2",
                         "-q:v",
                         "3",
                         pattern,
@@ -255,7 +261,7 @@ class VisionWorker:
                     "-frames:v",
                     "1",
                     "-vf",
-                    "scale=640:480",
+                    "scale=1280:-2",
                     "-f",
                     "image2pipe",
                     "-vcodec",
@@ -311,6 +317,7 @@ def main() -> None:
     )
 
     def _rtsp_loop() -> None:
+        sample_interval = max(1, int(os.getenv("LIVE_SAMPLE_INTERVAL_SECONDS", "5")))
         frame_no = 1
         backoff = 2
         while True:
@@ -318,7 +325,7 @@ def main() -> None:
                 worker.run_rtsp_monitor_once(frame_counter=frame_no)
                 frame_no += 1
                 backoff = 2
-                time.sleep(2)
+                time.sleep(sample_interval)
             except Exception as exc:
                 logger.warning("RTSP monitor loop error (%s); retrying in %ss", exc, backoff)
                 time.sleep(backoff)
