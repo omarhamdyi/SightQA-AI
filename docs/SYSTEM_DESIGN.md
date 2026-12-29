@@ -2,7 +2,7 @@
 
 **Version:** `v1.1` (Phase 2 Design — Post-Review)
 **Interactive FigJam Board:** [SightQA — Kitchen Hygiene System Design](https://www.figma.com/board/pHkIPraCpG0vgt9v4cmboK)
-**Related Docs:** [PRD (v1.1)](file:///Users/omarhamdyi.ai/3i/vision-flow/docs/PRD.md) | [AI Feasibility Spike](file:///Users/omarhamdyi.ai/3i/vision-flow/docs/AI_FEASIBILITY_SPIKE.md)
+**Related Docs:** [PRD (v1.1)](PRD.md)
 
 ---
 

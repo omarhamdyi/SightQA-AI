@@ -58,7 +58,7 @@ Restaurants, cloud kitchens, and food manufacturing facilities rely on CCTV came
 
 ## 4. v1 Supported Hygiene Criteria (Locked via AI Spike)
 
-Verified in [AI_FEASIBILITY_SPIKE.md](file:///Users/omarhamdyi.ai/3i/vision-flow/docs/AI_FEASIBILITY_SPIKE.md) using **`KhawlaQuraan/hairnet-gloves-yolov8-v5`** (`best.pt`, `83.65 MB`, `~601 ms` CPU mean latency, default `conf >= 0.45`):
+Verified during initial model benchmarking using **`KhawlaQuraan/hairnet-gloves-yolov8-v5`** (`best.pt`, `83.65 MB`, `~601 ms` CPU mean latency, default `conf >= 0.45`):
 
 - **Gloves Compliance (`no_gloves`):** Maps from model class **`Bare Hand`** (Severity: `high`). Compliant **`Glove`** detections are annotated for QA context.
 - *(Note: Headwear/hairnet (`no_hairnet`), face mask, and dropped-food rules are deferred to v2 custom fine-tuning so v1 delivers one rock-solid end-to-end gloves compliance workflow.)*
