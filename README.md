@@ -14,6 +14,8 @@
 
 **SightQA** is an automated kitchen safety, hygiene, and CCTV compliance platform. It ingests live RTSP camera feeds and uploaded video audits, runs real-time object detection via an isolated **YOLOv8-World gRPC** service, deduplicates alerts with **Redis**, and routes evidence snapshots to a **Human-in-the-Loop QA Triage Inbox** before escalating confirmed violations to Telegram or Webhooks.
 
+> **Engineering Focus:** SightQA is built as a **backend-first, event-driven system** focused on API architecture, async job queuing (`RabbitMQ`), real-time RTSP/HLS media ingestion (`MediaMTX`), caching & cooldown locking (`Redis`), and an **isolated gRPC inference service**. The AI layer intentionally uses an off-the-shelf pre-trained model (`YOLOv8s-Worldv2`) behind a clean gRPC contract—keeping the backend **model-agnostic** so a custom fine-tuned model can be swapped in later with zero backend changes.
+
 ---
 
 ## Core Capabilities
@@ -92,7 +94,7 @@ uv run pytest -v
 
 ## Future Work
 
-- **Expanded Safety & PPE Rules:** Fine-tune custom kitchen datasets for **hairnets, aprons, mask compliance, and restricted-zone intrusion** beyond v1's `no_gloves` (`Glove` vs `Bare Hand`) detector.
+- **Custom Model Fine-Tuning & Multi-Class PPE:** Replace the baseline pre-trained `YOLOv8s-Worldv2` weights with a custom fine-tuned kitchen hygiene dataset (improving accuracy on gloves, transparent gloves, hairnets, aprons, and restricted zones) behind the existing gRPC inference interface.
 - **Sub-Second WebRTC Playback:** Upgrade live browser viewing from HLS to MediaMTX WebRTC (`WHEP`) for near-zero latency monitoring.
 - **Cloud Object Storage:** Migrate local `storage/` and `uploads/` volumes to S3 / MinIO with pre-signed evidence URLs.
 - **Observability & CI/CD:** Add Prometheus metrics, Grafana dashboards for gRPC inference latency, and GitHub Actions for automated lint/test/build pipelines.
