@@ -61,6 +61,8 @@ services:
     environment:
       GRPC_PORT: "50051"
       MODEL_PATH: /app/yolov8s-worldv2.pt
+      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+      GEMINI_MODEL: "${GEMINI_MODEL:-gemini-3.5-flash-lite}"
       LOG_LEVEL: INFO
     volumes:
       - ./yolov8s-worldv2.pt:/app/yolov8s-worldv2.pt:ro
@@ -80,6 +82,8 @@ services:
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
       INFERENCE_GRPC_TARGET: inference-grpc:50051
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-change-me-in-production-sightqa-secret-key}
+      SUPER_ADMIN_EMAIL: ${SUPER_ADMIN_EMAIL:-owner@sightqa.ai}
+      SUPER_ADMIN_PASSWORD: ${SUPER_ADMIN_PASSWORD:-SightQA-Owner-2026!}
       MEDIAMTX_RTSP_BASE: rtsp://mediamtx:8554
       ENABLE_STREAM_SIMULATOR: ${ENABLE_STREAM_SIMULATOR:-true}
       LOG_LEVEL: INFO
@@ -110,6 +114,8 @@ services:
       INFERENCE_GRPC_TARGET: inference-grpc:50051
       STORAGE_DIR: /app/storage
       UPLOADS_DIR: /app/uploads
+      COOLDOWN_SECONDS: "${COOLDOWN_SECONDS:-15}"
+      LIVE_SAMPLE_INTERVAL_SECONDS: "${LIVE_SAMPLE_INTERVAL_SECONDS:-5}"
       GLOVES_CONFIDENCE_THRESHOLD: "0.25"
       LOG_LEVEL: INFO
     volumes:
