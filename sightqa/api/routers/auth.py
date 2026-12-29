@@ -10,7 +10,14 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
-from sightqa.api.auth_schemas import TokenResponse, UserLogin, UserRegister, UserResponse
+from sightqa.api.auth_schemas import (
+    PasswordChangeRequest,
+    TokenResponse,
+    UserLogin,
+    UserProfileUpdate,
+    UserRegister,
+    UserResponse,
+)
 from sightqa.api.deps import get_redis_store
 from sightqa.core.security import create_access_token, decode_access_token, hash_password, verify_password
 from sightqa.db.models import User
@@ -135,3 +142,30 @@ def login(
 def get_me(current_user: User = Depends(get_current_user)) -> UserResponse:
     """Return the currently authenticated user's profile."""
     return UserResponse.model_validate(current_user)
+
+
+@router.patch("/me", response_model=UserResponse)
+def update_me(
+    payload: UserProfileUpdate,
+    current_user: User = Depends(get_current_user),
+    repo: UserRepository = Depends(get_user_repository),
+) -> UserResponse:
+    """Update the currently authenticated user's profile name."""
+    updated = repo.update_profile(current_user, full_name=payload.full_name.strip())
+    return UserResponse.model_validate(updated)
+
+
+@router.post("/change-password")
+def change_password(
+    payload: PasswordChangeRequest,
+    current_user: User = Depends(get_current_user),
+    repo: UserRepository = Depends(get_user_repository),
+) -> dict[str, str]:
+    """Verify current password and update to a new bcrypt-hashed password."""
+    if not verify_password(payload.current_password, current_user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Current password is incorrect",
+        )
+    repo.update_password(current_user, hashed_password=hash_password(payload.new_password))
+    return {"status": "password_updated"}

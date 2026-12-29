@@ -42,3 +42,16 @@ class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: UserResponse
+
+
+class UserProfileUpdate(BaseModel):
+    """Payload for updating the authenticated user's profile."""
+
+    full_name: str = Field(..., min_length=2, max_length=100)
+
+
+class PasswordChangeRequest(BaseModel):
+    """Payload for changing the authenticated user's password."""
+
+    current_password: str = Field(..., min_length=1, max_length=72)
+    new_password: str = Field(..., min_length=8, max_length=72)

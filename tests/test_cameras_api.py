@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from sightqa.core.security import create_access_token, hash_password
-from sightqa.db.models import User
+from sightqa.db.models import Job, User, Violation
 
 
 def _create_user_headers(db_session: Session, *, email: str, role: str) -> dict[str, str]:
@@ -113,3 +113,62 @@ def test_non_admin_cannot_create_or_update_cameras_but_can_list(
         res_get = anon_client.get("/api/v1/cameras", headers=headers)
         assert res_get.status_code == 200
         assert res_get.json()[0]["rtsp_url"] == "rtsp://***:***@192.168.1.20:554/live"
+
+
+def test_admin_delete_camera_cascades_violations_and_jobs(
+    anon_client: TestClient,
+    db_session: Session,
+) -> None:
+    admin_headers = _create_user_headers(db_session, email="admin_del@sightqa.ai", role="admin")
+    qa_headers = _create_user_headers(db_session, email="qa_del@sightqa.ai", role="qa_reviewer")
+
+    cam_res = anon_client.post(
+        "/api/v1/cameras",
+        headers=admin_headers,
+        json={
+            "name": "Temp Prep Cam",
+            "branch_name": "Dokki",
+            "rtsp_url": "rtsp://127.0.0.1:8554/dokki",
+        },
+    )
+    assert cam_res.status_code == 201
+    cam_id = cam_res.json()["id"]
+
+    job = Job(
+        camera_id=cam_id,
+        title="Dokki Clip",
+        video_source="uploads/dokki.mp4",
+        status="completed",
+    )
+    db_session.add(job)
+    db_session.flush()
+
+    violation = Violation(
+        camera_id=cam_id,
+        job_id=job.id,
+        rule_type="no_gloves",
+        label="bare hand",
+        confidence=0.91,
+        severity="high",
+        snapshot_path="storage/nonexistent_test_snap.png",
+        status="pending_review",
+    )
+    db_session.add(violation)
+    db_session.commit()
+
+    # Non-admin cannot delete
+    forbidden = anon_client.delete(f"/api/v1/cameras/{cam_id}", headers=qa_headers)
+    assert forbidden.status_code == 403
+
+    # Admin deletes camera -> cascades to violations and jobs
+    del_res = anon_client.delete(f"/api/v1/cameras/{cam_id}", headers=admin_headers)
+    assert del_res.status_code == 204
+
+    cams = anon_client.get("/api/v1/cameras", headers=admin_headers).json()
+    assert all(c["id"] != cam_id for c in cams)
+
+    viols = anon_client.get(f"/api/v1/violations?camera_id={cam_id}", headers=admin_headers).json()
+    assert viols == []
+
+    jobs = anon_client.get("/api/v1/jobs", headers=admin_headers).json()["items"]
+    assert all(j["id"] != job.id for j in jobs)
