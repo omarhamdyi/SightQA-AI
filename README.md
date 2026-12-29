@@ -29,30 +29,17 @@
 
 ## System Architecture
 
-```mermaid
-flowchart LR
-    Client["Web Dashboard (Midnight Precision UI)"] -->|HTTPS REST & HLS| Nginx["Nginx Reverse Proxy"]
-    Nginx -->|/api/* & /| API["FastAPI Backend"]
-    Nginx -->|/live/*| MediaMTX["MediaMTX (RTSP / HLS)"]
+<p align="center">
+  <img src="docs/assets/architecture.png" alt="SightQA System Architecture (FigJam)" width="100%" />
+</p>
 
-    API <--> PG[("PostgreSQL 16")]
-    API <--> Redis[("Redis Cache & Locks")]
-    API -->|Enqueue Clip| RMQ["RabbitMQ Broker"]
-    API -->|Simulator ffmpeg| MediaMTX
+### Live Monitoring & QA Escalation Flow
 
-    RMQ --> Worker["Async Vision Worker"]
-    MediaMTX -->|RTSP Frames| Worker
-    Worker <-->|gRPC Bytes| YOLO["gRPC YOLOv8-World"]
-    Worker --> PG
-    Worker <--> Redis
-    Worker -->|Save Snapshots| Storage[("Evidence Storage")]
+<p align="center">
+  <img src="docs/assets/sequence.png" alt="SightQA Sequence Diagram (FigJam)" width="100%" />
+</p>
 
-    API -->|Confirmed Alert| RMQ
-    RMQ --> Notifier["Notification Dispatcher"]
-    Notifier -->|Alert + Snapshot| Channels["Telegram / Webhook"]
-```
-
-> Full design specs and product requirements: [System Design](docs/SYSTEM_DESIGN.md) · [PRD](docs/PRD.md)
+> Interactive FigJam board: [SightQA — Kitchen Hygiene System Design](https://www.figma.com/board/pHkIPraCpG0vgt9v4cmboK) · [System Design](docs/SYSTEM_DESIGN.md) · [PRD](docs/PRD.md)
 
 ---
 
