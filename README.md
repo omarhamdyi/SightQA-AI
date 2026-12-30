@@ -22,7 +22,7 @@
 
 https://github.com/user-attachments/assets/933664f4-bd27-44e6-a0f1-76606542866e
 
-*Note: SightQA is a backend-first project — this demo uses a simulated RTSP feed rather than a real live CCTV camera. Future work includes fine-tuning the detection model on real live-camera kitchen datasets to closely mimic production CCTV conditions.*
+*Note: SightQA is a backend-first project — the demo uses clean, pre-recorded footage rather than real CCTV camera video. Future work includes fine-tuning the detection model on real live-camera kitchen datasets to closely mimic production CCTV conditions.*
 
 ---
 
