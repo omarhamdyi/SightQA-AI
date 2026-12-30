@@ -20,14 +20,9 @@
 
 ## Live Demo
 
-<p align="center">
-  <a href="docs/assets/sightqa_demo.mp4">
-    <img src="docs/assets/demo_poster.jpg" alt="Watch SightQA Live Demo" width="100%" />
-  </a>
-</p>
-<p align="center">
-  <em>Click to watch the full end-to-end demo (1.3× speed) — Multi-Tenant Workspace Setup, Live RTSP Simulation, Real-Time Bare Hand Detection, Alerts Review &amp; Instant Telegram Escalation.</em>
-</p>
+https://github.com/user-attachments/assets/933664f4-bd27-44e6-a0f1-76606542866e
+
+*End-to-end walkthrough (1.3× speed) — Multi-Tenant Workspace Setup, Live RTSP Simulation, Real-Time Bare Hand Detection, Alerts Review & Instant Telegram Escalation.*
 
 ---
 
