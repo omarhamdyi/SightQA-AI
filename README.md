@@ -12,20 +12,20 @@
   <img src="https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker Compose" />
 </p>
 
-**SightQA** is an automated kitchen safety, hygiene, and live CCTV compliance platform. It ingests live RTSP camera feeds, runs real-time object detection via an isolated **YOLOv8-World gRPC** service, deduplicates alerts with **Redis**, and routes evidence snapshots to a **Human-in-the-Loop QA Triage Inbox** before escalating confirmed violations to Telegram or Webhooks.
+**SightQA** is an automated kitchen safety, hygiene, and live CCTV compliance platform. It ingests live RTSP camera feeds, runs real-time object detection via an isolated **gRPC Vision** service, deduplicates alerts with **Redis**, and routes evidence snapshots to **Alerts Review** before escalating confirmed violations to Telegram or Webhooks.
 
-> **Engineering Focus:** SightQA is built as a **backend-first, event-driven system** focused on API architecture, async job queuing (`RabbitMQ`), real-time RTSP/HLS media ingestion (`MediaMTX`), caching & cooldown locking (`Redis`), and an **isolated gRPC inference service**. The AI layer intentionally uses an off-the-shelf pre-trained model (`YOLOv8s-Worldv2`) behind a clean gRPC contract—keeping the backend **model-agnostic** so a custom fine-tuned model can be swapped in later with zero backend changes.
+> **Engineering Focus:** SightQA is built as a **backend-first, event-driven system** focused on API architecture, async job queuing (`RabbitMQ`), real-time RTSP/HLS media ingestion (`MediaMTX`), caching & cooldown locking (`Redis`), and an **isolated gRPC inference service**. The AI layer runs behind a clean **model-agnostic** gRPC contract (`YOLOv8s-Worldv2` locally with optional `Gemini Vision` via `GEMINI_API_KEY`)—so a custom fine-tuned model can be swapped in later with zero backend changes.
 
 ---
 
 ## Core Capabilities
 
-- **3-Tier Multi-Tenant SaaS:** Isolated per-restaurant organizations (`Super Admin` platform owner, `Org Admin` camera/team manager, and `QA Reviewer` alert triage).
-- **Isolated Per-Camera Workspaces:** Every restaurant/branch camera has its own isolated live feed, compliance metrics, and alert history.
+- **Multi-Tenant SaaS:** Isolated per-restaurant organizations (`Super Admin` platform owner and per-restaurant `Organization Admin` workspaces).
+- **Isolated Per-Camera Workspaces:** Every restaurant/branch camera has its own isolated live feed, compliance metrics, Pause/Resume control, and sequential alert history.
 - **Live RTSP + Browser HLS Playback:** Streams from MediaMTX play smoothly inside the browser via Nginx `/live/` HLS proxy while the vision worker samples frames in parallel.
-- **Human-in-the-Loop QA Triage:** Inspect annotated evidence snapshots, confirm or dismiss alerts, and export CSV/JSON reports.
+- **Human-in-the-Loop Alerts Review:** Inspect annotated evidence snapshots grouped by camera, confirm or dismiss alerts with shift notes, and export CSV reports.
 - **Built-in `Stream Simulator [TESTING]`:** Turn any local `.mp4` into a live `rtsp://mediamtx:8554/...` stream in one click directly from the UI.
-- **Cascading Cleanup & Per-Camera Alert Channels:** Deleting a camera cleanly removes its linked violations, snapshots, and Redis cache; each camera supports custom Telegram/Webhook routing and Shadow Mode.
+- **Soft-Delete Analytics & Per-Camera Alert Channels:** Deleting a camera removes it from Live Cameras and Alerts Review while preserving monthly Dashboard analytics; each camera supports custom Telegram/Webhook routing (with `Apply to All Cameras` and automatic default pre-fill).
 
 ---
 
@@ -67,7 +67,7 @@ This boots PostgreSQL, Redis, RabbitMQ, MediaMTX, the `inference-grpc` YOLOv8-Wo
 Open the dashboard at: **http://localhost:8080**
 
 ### 3. Try It Live in 60 Seconds
-1. Open **Create Account** on the Sign In screen and register with role **`Admin`** (required to add/delete cameras).
+1. Open **Create Account** on the Sign In screen and register your restaurant workspace.
 2. Open **`Stream Simulator [TESTING]`** in the sidebar, upload any `.mp4` video clip, and click **`Generate Live RTSP Link →`**.
 3. Click **`Add as Camera →`** on the live card to register it, then open its **Camera Workspace** to watch the live HLS stream and see real-time AI alerts appear automatically.
 
@@ -86,7 +86,7 @@ uv run pytest -v
 | **Frontend** | Single-file Midnight Precision UI (Tailwind CSS, `hls.js`, SVG Motion Graphics) |
 | **Reverse Proxy** | Nginx (`/` API & UI proxy + `/live/` MediaMTX HLS proxy) |
 | **Backend & Workers** | Python 3.14, FastAPI, SQLAlchemy 2, Alembic, `pika`, `ffmpeg` |
-| **AI Inference** | Dedicated `inference-grpc` container (`YOLOv8s-Worldv2`, Protobuf/gRPC) |
+| **AI Inference** | Dedicated `inference-grpc` container (`YOLOv8s-Worldv2` / optional `Gemini Vision`, Protobuf/gRPC) |
 | **Data & Messaging** | PostgreSQL 16, Redis 7 (cache-aside, rate limits, cooldown locks), RabbitMQ 3 |
 | **Media Streaming** | MediaMTX (RTSP ingest + MPEG-TS HLS remuxing) |
 
