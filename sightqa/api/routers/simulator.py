@@ -39,14 +39,18 @@ def list_sample_videos(
     return {"samples": manager.list_samples()}
 
 
+def _org_scope(user: User) -> int | None:
+    return None if user.role == "super_admin" else user.organization_id
+
+
 @router.get("/streams")
 def list_simulated_streams(
-    _: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
     manager: StreamSimulatorManager = Depends(get_simulator),
 ) -> list[dict[str, str]]:
-    """List active simulated RTSP streams."""
+    """List active simulated RTSP streams scoped to the user's organization."""
     _ensure_enabled()
-    return manager.list_streams()
+    return manager.list_streams(organization_id=_org_scope(current_user))
 
 
 @router.post("/streams", status_code=status.HTTP_201_CREATED)
@@ -54,7 +58,7 @@ def start_simulated_stream(
     stream_name: str | None = Form(default=None),
     sample_name: str | None = Form(default=None),
     file: UploadFile | None = File(default=None),
-    _: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
     manager: StreamSimulatorManager = Depends(get_simulator),
 ) -> dict[str, str]:
     """Start a looping live RTSP stream on MediaMTX from a sample or uploaded video."""
@@ -96,6 +100,7 @@ def start_simulated_stream(
             stream_name=stream_name,
             video_path=video_path,
             source_label=source_label,
+            organization_id=_org_scope(current_user),
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
@@ -104,12 +109,12 @@ def start_simulated_stream(
 @router.delete("/streams/{stream_name}", status_code=status.HTTP_204_NO_CONTENT)
 def stop_simulated_stream(
     stream_name: str,
-    _: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
     manager: StreamSimulatorManager = Depends(get_simulator),
 ) -> None:
     """Stop an active simulated RTSP stream."""
     _ensure_enabled()
-    if not manager.stop_stream(stream_name):
+    if not manager.stop_stream(stream_name, organization_id=_org_scope(current_user)):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Simulated stream '{stream_name}' is not running",

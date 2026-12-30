@@ -1062,7 +1062,10 @@
 
   <script>
     const TOKEN_KEY = "sightqa_jwt_token";
-    const DEFAULT_CHANNEL_KEY = "sightqa_default_alert_channel";
+    localStorage.removeItem("sightqa_default_alert_channel");
+    function getDefaultChannelKey() {
+      return state.user ? `sightqa_default_channel_org_${state.user.organization_id || state.user.id}` : "";
+    }
     const state = {
       token: localStorage.getItem(TOKEN_KEY) || "",
       user: null,
@@ -1253,8 +1256,21 @@
     function logout(silent = false) {
       state.token = "";
       state.user = null;
+      state.cameras = [];
+      state.allCameras = [];
+      state.violations = [];
+      state.allViolations = [];
+      state.selectedCameraId = null;
+      state.selectedViolationId = null;
+      state.triageReturnCameraId = null;
       localStorage.removeItem(TOKEN_KEY);
       clearInterval(state.pollTimer);
+      const chInput = document.getElementById("channel-url-input");
+      if (chInput) chInput.value = "";
+      const chStatus = document.getElementById("channel-saved-status");
+      if (chStatus) chStatus.textContent = "";
+      const camChInput = document.getElementById("cam-channel-input");
+      if (camChInput) camChInput.value = "";
       document.getElementById("app-view").classList.add("hidden");
       document.getElementById("auth-view").classList.remove("hidden");
       if (!silent) showToast("Signed out successfully");
@@ -1977,8 +1993,9 @@
     // Add Camera Drawer
     function openAddCameraDrawer() {
       const chInput = document.getElementById("cam-channel-input");
+      const key = getDefaultChannelKey();
       if (chInput && !chInput.value.trim()) {
-        chInput.value = localStorage.getItem(DEFAULT_CHANNEL_KEY) || "";
+        chInput.value = key ? (localStorage.getItem(key) || "") : "";
       }
       document.getElementById("add-camera-drawer").classList.remove("hidden");
     }
@@ -2044,6 +2061,12 @@
       const prevVal = sel.value;
       if (!state.cameras.length) {
         sel.innerHTML = `<option value="">No cameras available</option>`;
+        document.getElementById("channel-url-input").value = "";
+        const statusEl = document.getElementById("channel-saved-status");
+        if (statusEl) {
+          statusEl.textContent = "Add a camera first to configure its alert channel.";
+          statusEl.className = "mt-1.5 text-[11px] font-mono text-slate-400";
+        }
         renderChannelsSummary();
         return;
       }
@@ -2086,7 +2109,8 @@
             shadow_mode: false,
           }),
         });
-        if (url) localStorage.setItem(DEFAULT_CHANNEL_KEY, url);
+        const key = getDefaultChannelKey();
+        if (url && key) localStorage.setItem(key, url);
         showToast("Channel settings saved", "success");
         await refreshAll();
         loadSelectedCameraChannel();
@@ -2112,7 +2136,8 @@
             })
           )
         );
-        localStorage.setItem(DEFAULT_CHANNEL_KEY, url);
+        const key = getDefaultChannelKey();
+        if (key) localStorage.setItem(key, url);
         showToast(`Saved channel for all ${state.cameras.length} camera(s)`, "success");
         await refreshAll();
         loadSelectedCameraChannel();

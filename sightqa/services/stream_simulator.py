@@ -27,6 +27,7 @@ class SimulatedStream:
     source_path: Path
     created_at: str
     process: Any
+    organization_id: int | None = None
 
     def to_dict(self) -> dict[str, str]:
         """Serialize stream metadata for API responses."""
@@ -86,6 +87,7 @@ class StreamSimulatorManager:
         stream_name: str | None,
         video_path: Path,
         source_label: str,
+        organization_id: int | None = None,
     ) -> dict[str, str]:
         """Start (or replace) a looping RTSP stream on MediaMTX."""
         self._prune_dead()
@@ -148,20 +150,28 @@ class StreamSimulatorManager:
             source_path=video_path,
             created_at=datetime.now(timezone.utc).isoformat(),
             process=proc,
+            organization_id=organization_id,
         )
         self._streams[clean_name] = entry
         return entry.to_dict()
 
-    def list_streams(self) -> list[dict[str, str]]:
-        """List all currently active simulated streams."""
+    def list_streams(self, *, organization_id: int | None = None) -> list[dict[str, str]]:
+        """List currently active simulated streams scoped to organization_id when provided."""
         self._prune_dead()
-        return [item.to_dict() for item in self._streams.values()]
+        return [
+            item.to_dict()
+            for item in self._streams.values()
+            if organization_id is None or item.organization_id == organization_id
+        ]
 
-    def stop_stream(self, stream_name: str) -> bool:
-        """Stop an active simulated stream by name."""
-        item = self._streams.pop(stream_name, None)
+    def stop_stream(self, stream_name: str, *, organization_id: int | None = None) -> bool:
+        """Stop an active simulated stream by name (scoped by organization_id when provided)."""
+        item = self._streams.get(stream_name)
         if item is None:
             return False
+        if organization_id is not None and item.organization_id != organization_id:
+            return False
+        self._streams.pop(stream_name, None)
         proc = item.process
         if proc.poll() is None:
             proc.terminate()
