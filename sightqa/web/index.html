@@ -794,19 +794,22 @@
             <label class="block text-xs font-semibold text-slate-700 mb-1.5">Telegram Chat ID or Webhook URL</label>
             <input id="channel-url-input" type="text" placeholder="telegram://-1001234567890 or https://hooks.slack.com/..."
               class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-mono text-slate-900" />
+            <p id="channel-saved-status" class="mt-1.5 text-[11px] font-mono text-slate-400"></p>
           </div>
-          <div>
-            <label class="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
-              <input id="channel-active-chk" type="checkbox" class="rounded text-emerald-600" />
-              <span class="text-xs font-semibold text-slate-800">Camera Monitoring Active</span>
-            </label>
-          </div>
-          <div class="flex items-center gap-3">
+          <div class="flex flex-wrap items-center gap-3">
             <button id="btn-save-channel" onclick="saveCameraChannel()" class="px-5 py-2.5 rounded-xl bg-[#0B1120] hover:bg-slate-800 text-white text-xs font-semibold transition">
               Save Channel Settings
             </button>
+            <button id="btn-apply-all-channels" onclick="applyChannelToAllCameras()" class="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">
+              Apply to All Cameras
+            </button>
             <span id="channel-admin-hint" class="text-[11px] text-slate-500">Admin access</span>
           </div>
+        </div>
+
+        <div class="ws-card max-w-2xl p-6 space-y-3">
+          <h3 class="font-display text-sm font-bold text-slate-900">Saved Camera Channels</h3>
+          <div id="channels-summary-list" class="divide-y divide-slate-100 border border-slate-100 rounded-xl overflow-hidden"></div>
         </div>
       </div>
 
@@ -1059,6 +1062,7 @@
 
   <script>
     const TOKEN_KEY = "sightqa_jwt_token";
+    const DEFAULT_CHANNEL_KEY = "sightqa_default_alert_channel";
     const state = {
       token: localStorage.getItem(TOKEN_KEY) || "",
       user: null,
@@ -1868,7 +1872,7 @@
           destroyAllHls();
           hud.dataset.activeHls = hlsUrl;
           hud.innerHTML = `
-            <video id="cam-live-video" autoplay muted playsinline controls class="w-full h-full object-contain bg-black"></video>
+            <video id="cam-live-video" autoplay muted playsinline class="w-full h-full object-contain bg-black pointer-events-none"></video>
             <div id="cam-hls-fallback" class="hidden absolute inset-0 flex items-center justify-center bg-slate-950/95 p-6 text-center"></div>
           `;
           attachHlsPlayer(document.getElementById("cam-live-video"), hlsUrl, async () => {
@@ -1972,6 +1976,10 @@
 
     // Add Camera Drawer
     function openAddCameraDrawer() {
+      const chInput = document.getElementById("cam-channel-input");
+      if (chInput && !chInput.value.trim()) {
+        chInput.value = localStorage.getItem(DEFAULT_CHANNEL_KEY) || "";
+      }
       document.getElementById("add-camera-drawer").classList.remove("hidden");
     }
     function closeAddCameraDrawer() {
@@ -2005,11 +2013,38 @@
     // =====================================================================
     // PAGE 4: ALERT CHANNELS
     // =====================================================================
+    function renderChannelsSummary() {
+      const box = document.getElementById("channels-summary-list");
+      if (!box) return;
+      if (!state.cameras.length) {
+        box.innerHTML = `<div class="p-4 text-xs text-slate-400 text-center">No cameras registered yet.</div>`;
+        return;
+      }
+      box.innerHTML = state.cameras.map((c) => `
+        <div class="flex items-center justify-between gap-3 px-4 py-3 bg-white text-xs">
+          <div class="min-w-0">
+            <p class="font-semibold text-slate-900 truncate">${escapeHtml(c.branch_name)} — ${escapeHtml(c.name)}</p>
+            <p class="font-mono text-[11px] truncate ${c.alert_channel ? 'text-emerald-700' : 'text-slate-400'}">${c.alert_channel ? escapeHtml(c.alert_channel) : 'Not configured'}</p>
+          </div>
+          <button onclick="selectChannelCamera(${c.id})" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-[11px] font-semibold text-slate-700 shrink-0">Edit</button>
+        </div>
+      `).join("");
+    }
+
+    function selectChannelCamera(cameraId) {
+      const sel = document.getElementById("channel-camera-select");
+      if (sel) {
+        sel.value = String(cameraId);
+        loadSelectedCameraChannel();
+      }
+    }
+
     function renderChannelsSelect(forceLoad = false) {
       const sel = document.getElementById("channel-camera-select");
       const prevVal = sel.value;
       if (!state.cameras.length) {
         sel.innerHTML = `<option value="">No cameras available</option>`;
+        renderChannelsSummary();
         return;
       }
       sel.innerHTML = state.cameras.map((c) => `<option value="${c.id}">${escapeHtml(c.branch_name)} — ${escapeHtml(c.name)}</option>`).join("");
@@ -2019,31 +2054,69 @@
       if (forceLoad || prevVal !== sel.value) {
         loadSelectedCameraChannel();
       }
+      renderChannelsSummary();
     }
 
     function loadSelectedCameraChannel() {
       const id = Number(document.getElementById("channel-camera-select").value);
       const cam = state.cameras.find((c) => c.id === id);
+      const statusEl = document.getElementById("channel-saved-status");
       if (!cam) return;
       document.getElementById("channel-url-input").value = cam.alert_channel || "";
-      document.getElementById("channel-active-chk").checked = cam.is_active;
+      if (statusEl) {
+        if (cam.alert_channel) {
+          statusEl.textContent = `● Saved: ${cam.alert_channel}`;
+          statusEl.className = "mt-1.5 text-[11px] font-mono text-emerald-700";
+        } else {
+          statusEl.textContent = "Not configured for this camera yet";
+          statusEl.className = "mt-1.5 text-[11px] font-mono text-slate-400";
+        }
+      }
     }
 
     async function saveCameraChannel() {
       const id = Number(document.getElementById("channel-camera-select").value);
       if (!id) return;
+      const url = document.getElementById("channel-url-input").value.trim() || null;
       try {
         await api(`/api/v1/cameras/${id}`, {
           method: "PATCH",
           body: JSON.stringify({
-            alert_channel: document.getElementById("channel-url-input").value.trim() || null,
-            is_active: document.getElementById("channel-active-chk").checked,
+            alert_channel: url,
             shadow_mode: false,
           }),
         });
+        if (url) localStorage.setItem(DEFAULT_CHANNEL_KEY, url);
         showToast("Channel settings saved", "success");
         await refreshAll();
         loadSelectedCameraChannel();
+        renderChannelsSummary();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+
+    async function applyChannelToAllCameras() {
+      const url = document.getElementById("channel-url-input").value.trim() || null;
+      if (!url) {
+        showToast("Enter a Telegram or Webhook URL first", "error");
+        return;
+      }
+      if (!state.cameras.length) return;
+      try {
+        await Promise.all(
+          state.cameras.map((c) =>
+            api(`/api/v1/cameras/${c.id}`, {
+              method: "PATCH",
+              body: JSON.stringify({ alert_channel: url, shadow_mode: false }),
+            })
+          )
+        );
+        localStorage.setItem(DEFAULT_CHANNEL_KEY, url);
+        showToast(`Saved channel for all ${state.cameras.length} camera(s)`, "success");
+        await refreshAll();
+        loadSelectedCameraChannel();
+        renderChannelsSummary();
       } catch (err) {
         showToast(err.message, "error");
       }
