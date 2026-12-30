@@ -22,7 +22,7 @@
 
 https://github.com/user-attachments/assets/933664f4-bd27-44e6-a0f1-76606542866e
 
-*End-to-end walkthrough (1.3× speed) — Multi-Tenant Workspace Setup, Live RTSP Simulation, Real-Time Bare Hand Detection, Alerts Review & Instant Telegram Escalation.*
+*Note: SightQA is a backend-first project — this demo uses a simulated RTSP feed rather than a real live CCTV camera. Future work includes fine-tuning the detection model on real live-camera kitchen datasets to closely mimic production CCTV conditions.*
 
 ---
 
