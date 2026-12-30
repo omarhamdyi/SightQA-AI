@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker Compose" />
 </p>
 
-**SightQA** is an automated kitchen safety, hygiene, and live CCTV compliance platform. It ingests live RTSP camera feeds, runs real-time object detection via an isolated **gRPC Vision** service, deduplicates alerts with **Redis**, and routes evidence snapshots to **Alerts Review** before escalating confirmed violations to Telegram or Webhooks.
+**SightQA** is an automated kitchen safety, hygiene, and live CCTV compliance platform. It ingests live RTSP camera feeds, runs real-time object detection via an isolated **gRPC Vision** service, rate-limits repeated alerts per camera with **Redis** cooldowns, and routes evidence snapshots to **Alerts Review** before escalating confirmed violations to **Telegram**.
 
 > **Engineering Focus:** SightQA is built as a **backend-first, event-driven system** focused on API architecture, async job queuing (`RabbitMQ`), real-time RTSP/HLS media ingestion (`MediaMTX`), caching & cooldown locking (`Redis`), and an **isolated gRPC inference service**. The AI layer runs behind a clean **model-agnostic** gRPC contract (`YOLOv8s-Worldv2` locally with optional `Gemini Vision` via `GEMINI_API_KEY`)—so a custom fine-tuned model can be swapped in later with zero backend changes.
 
@@ -22,10 +22,10 @@
 
 - **Multi-Tenant SaaS:** Isolated per-restaurant organizations (`Super Admin` platform owner and per-restaurant `Organization Admin` workspaces).
 - **Isolated Per-Camera Workspaces:** Every restaurant/branch camera has its own isolated live feed, compliance metrics, Pause/Resume control, and sequential alert history.
-- **Live RTSP + Browser HLS Playback:** Streams from MediaMTX play smoothly inside the browser via Nginx `/live/` HLS proxy while the vision worker samples frames in parallel.
-- **Human-in-the-Loop Alerts Review:** Inspect annotated evidence snapshots grouped by camera, confirm or dismiss alerts with shift notes, and export CSV reports.
+- **Live Camera Streaming in the Browser:** Camera feeds stream smoothly inside the browser via MediaMTX and Nginx while the vision worker samples frames in parallel.
+- **Human-in-the-Loop Alerts Review:** Inspect annotated evidence snapshots grouped by camera, confirm or dismiss alerts, and add shift notes.
 - **Built-in `Stream Simulator [TESTING]`:** Turn any local `.mp4` into a live `rtsp://mediamtx:8554/...` stream in one click directly from the UI.
-- **Soft-Delete Analytics & Per-Camera Alert Channels:** Deleting a camera removes it from Live Cameras and Alerts Review while preserving monthly Dashboard analytics; each camera supports custom Telegram/Webhook routing (with `Apply to All Cameras` and automatic default pre-fill).
+- **Soft-Delete Analytics & Per-Camera Telegram Alerts:** Deleting a camera removes it from Live Cameras and Alerts Review while preserving monthly Dashboard analytics; each camera supports custom Telegram routing (with `Apply to All Cameras` and automatic default pre-fill).
 
 ---
 

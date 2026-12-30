@@ -1,99 +1,79 @@
 # Product Requirements Document (PRD): SightQA — Kitchen Hygiene & Food Safety QA
 
-**Version:** `v1.1` (Phase 1 AI Spike Locked)
-**Status:** Locked — Verified by Phase 1 AI Feasibility Spike
-**Target:** Production-ready v1 MVP & Real-Restaurant Pilot
+**Version:** `v1.2` (Synced with Live v1 Implementation)
+**Status:** Implemented — Live Docker Compose Stack
+**Target:** Multi-Tenant Kitchen Hygiene Monitoring MVP
 
 ---
 
 ## 1. Overview & Problem Statement
 
-Restaurants, cloud kitchens, and food manufacturing facilities rely on CCTV cameras to enforce food safety and hygiene compliance (gloves, hairnets, masks). Today, this monitoring is done **manually**:
+Restaurants and cloud kitchens rely on CCTV cameras to enforce food safety and hygiene compliance (gloves compliance). Monitoring cameras manually leads to **human fatigue and missed violations**, while manual screenshots sent over chat lack centralized audit trails and per-camera history.
 
-- Dedicated staff watch 4–8 kitchen camera feeds for 10+ hours/day, leading to **human fatigue and missed violations**.
-- When a violation is spotted, the monitor manually takes a screenshot and sends it over **unstructured WhatsApp messages** to a branch/staff manager.
-- There is **no centralized audit trail**, no cooldown/deduplication, and no structured tracking of repeat violations or disciplinary actions.
-
-**SightQA** automates continuous kitchen CCTV monitoring using local pre-trained computer vision, surfaces only actionable violation snapshots to a Human-in-the-Loop QA reviewer, and dispatches structured alerts with evidence to branch managers.
+**SightQA** automates continuous kitchen CCTV monitoring, surfaces flagged violation snapshots to an **Organization Admin** in **Alerts Review**, and dispatches confirmed alerts with evidence directly to **Telegram**.
 
 ---
 
-## 2. Target Users & Roles (RBAC)
+## 2. Target Users & Roles (Multi-Tenant RBAC)
 
 | Role | Who They Are | Core Responsibility |
 | :--- | :--- | :--- |
-| **`qa_reviewer`** | QA Monitor / Hygiene Auditor | Reviews AI-flagged violation snapshots in seconds (`Confirm` or `Dismiss`). Ensures **Human-in-the-Loop** verification so no staff member is penalized purely by automated AI. |
-| **`branch_manager`** | Branch / Staff Manager | Receives escalated confirmed violations with evidence snapshots, logs corrective/disciplinary actions (`verbal_warning`, `written_warning`, `penalty`), tracks repeat compliance trends per kitchen/shift, and exports audit reports. |
-| **`admin`** | System / Operations Admin | Manages kitchens/cameras (`RTSP` sources), user accounts/roles, and global hygiene policy settings. |
+| **`super_admin`** | Platform Owner | Manages tenant organizations (suspend/activate) and views platform-wide KPIs in **Platform Admin**. |
+| **`admin`** | Restaurant / Organization Admin | Manages their organization's live cameras, Pause/Resume state, per-camera **Telegram** channels, **Alerts Review** (`Confirm` / `Dismiss` with shift notes), and **Dashboard** analytics. |
 
 ---
 
 ## 3. Core User Flows
 
-### Flow 1 — One-Time Kitchen & Camera Setup (`admin`)
-1. Register each kitchen/station (e.g., `Kitchen 1 - Prep`, `Kitchen 2 - Packing`, `Kitchen 3 - Grill`) with its `RTSP` stream URL (credentials masked in logs and API responses).
-2. Toggle which supported v1 hygiene rules are active for that kitchen.
-3. Activate monitoring (happens once; no daily manual video uploads required).
+### Flow 1 — Organization & Camera Setup (`admin`)
+1. Register an account via **Create Account** (automatically provisions an isolated restaurant organization).
+2. Add a live kitchen camera (`Branch Name`, `Camera Name`, `RTSP URL`, and optional `Alert Channel` `telegram://<chat_id>`), or use the built-in **`Stream Simulator [TESTING]`** to broadcast a local `.mp4` clip as a live RTSP stream.
+3. Toggle **⏸ Pause / ▶ Resume** directly inside any camera's workspace at any time.
 
 ### Flow 2 — Continuous Background Monitoring (Automated System)
-1. A dedicated worker samples frames from active kitchen `RTSP` streams (locally simulated via `MediaMTX` + `FFmpeg` during development/demo).
-2. Frames are sent to the `inference-grpc` service running a local pre-trained YOLO-Hygiene model.
-3. The Rule Engine checks active kitchen rules, applies temporal confirmation + **Redis cooldown deduplication** (preventing alert spam for the same ongoing incident), draws bounding boxes onto an **annotated evidence snapshot**, and stores a violation record in `pending_review` state.
+1. The `worker` samples `1280:-2` (720p) frames from active cameras every `5` seconds (`LIVE_SAMPLE_INTERVAL_SECONDS=5`).
+2. Frames are sent over `gRPC` to `inference-grpc` (`YOLOv8s-Worldv2` locally, or `Gemini Vision` `gemini-3.5-flash-lite` when `GEMINI_API_KEY` is configured).
+3. When a `Bare Hand` violation is detected outside the per-camera **Redis cooldown window** (`15s` default), the worker draws bounding boxes onto an annotated evidence snapshot and records a `pending_review` violation.
 
-### Flow 3 — QA Review & Escalation (`qa_reviewer`)
-1. QA opens the **Violations Inbox** showing `pending_review` cards (kitchen name, timestamp, rule violated, confidence, and evidence snapshot).
-2. QA clicks **Dismiss** (false alarm) or **Confirm & Escalate** (optionally adding a staff/shift note).
-3. On confirmation, the Notification Dispatcher automatically sends a structured alert (kitchen, time, violation type, evidence snapshot) to the `branch_manager` via **Webhook / Telegram**.
+### Flow 3 — Alerts Review & Telegram Escalation (`admin`)
+1. Admin opens **Alerts Review** (or clicks **Inspect** inside a specific camera workspace, which scopes the inbox strictly to that camera) showing per-camera grouped alerts (`#1`, `#2`, `#3`...).
+2. Admin inspects the evidence snapshot, optionally writes a **QA / Shift Note**, and clicks **Dismiss** (false positive) or **Confirm & Notify**.
+3. On confirmation (provided an Alert Channel is configured on the camera), RabbitMQ routes the event to `notifier`, which sends the photo + structured details (`Restaurant`, `Branch`, `Camera`, `Time`, `Note`) to **Telegram**.
 
-### Flow 4 — Manager Action & Compliance Audit (`branch_manager`)
-1. Manager reviews confirmed violations and logs the action taken (`verbal_warning`, `written_warning`, `penalty`).
-2. Dashboard displays per-kitchen violation counts, violation-type breakdown, and QA confirmation rate.
-3. Manager exports structured compliance reports (`CSV` / `JSON`).
-
-### Flow 5 — On-Demand Clip Analysis (Secondary Pilot / Audit Flow)
-1. To evaluate SightQA on an existing restaurant DVR before connecting live `RTSP`, a user uploads a recorded `.mp4` clip.
-2. The same async pipeline + Rule Engine processes the clip and populates the Violations Inbox and audit reports.
+### Flow 4 — Monthly Dashboard Analytics & Soft-Delete Retention
+1. Dashboard displays Compliance Rate, Active Cameras, Pending Reviews, Total Alerts, Trend Chart, and Camera History across `Today / 2D / 7D / 30D`.
+2. Deleting a camera soft-deletes it (`deleted_at`), removing it from **Live Cameras** and **Alerts Review** while preserving its historical alerts in the **Dashboard** (`REMOVED / Archived`).
 
 ---
 
-## 4. v1 Supported Hygiene Criteria (Locked via AI Spike)
+## 4. v1 Supported Hygiene Criteria
 
-Verified during initial model benchmarking using **`KhawlaQuraan/hairnet-gloves-yolov8-v5`** (`best.pt`, `83.65 MB`, `~601 ms` CPU mean latency, default `conf >= 0.45`):
-
-- **Gloves Compliance (`no_gloves`):** Maps from model class **`Bare Hand`** (Severity: `high`). Compliant **`Glove`** detections are annotated for QA context.
-- *(Note: Headwear/hairnet (`no_hairnet`), face mask, and dropped-food rules are deferred to v2 custom fine-tuning so v1 delivers one rock-solid end-to-end gloves compliance workflow.)*
+- **Gloves Compliance (`no_gloves`):** Detects **`Bare Hand`** violations (Severity: `high`) and annotates compliant **`Glove`** detections for context.
+- **Pluggable Model Interface:** Runs local `YOLOv8s-Worldv2` on CPU by default or `Gemini Vision` (`gemini-3.5-flash-lite`) via `GEMINI_API_KEY` behind the same `gRPC` contract, ready for custom fine-tuned `.pt` weights in `v2`.
 
 ---
 
 ## 5. Scope Boundaries
 
-### In-Scope (v1 MVP & Real-Restaurant Pilot)
-- Multi-kitchen `RTSP` monitoring + local `MediaMTX` RTSP stream simulator for reproducible demos.
-- Local pre-trained YOLO-Hygiene inference over `gRPC` (zero cloud API cost, zero rate limits, CPU-capable).
-- Decoupled async pipeline: `FastAPI` + `RabbitMQ` + dedicated `Worker` + `PostgreSQL` + `Redis` (cooldown locks, rate limiting, cache-aside).
-- Human-in-the-Loop Violations Inbox, evidence snapshot viewer, manager action logging, and Webhook/Telegram escalation.
-- Secondary recorded `.mp4` clip analyzer.
-- Production hardening: `/health/live` & `/health/ready`, structured JSON logging, secret validation, non-root Docker, `docker compose up --build`, pytest suite + GitHub Actions CI.
+### In-Scope (v1)
+- Multi-tenant SaaS (`Super Admin` + per-restaurant `Organization Admin` isolation).
+- Live `RTSP` monitoring + built-in `MediaMTX` `Stream Simulator [TESTING]` + live browser viewing.
+- Decoupled async pipeline: `FastAPI` + `RabbitMQ` + `Worker` + `PostgreSQL` + `Redis` (rate limiting, cache-aside, per-camera cooldowns) + `gRPC` inference + `Notifier` (`Telegram`).
+- Soft-delete camera retention for monthly Dashboard analytics.
+- Production hardening: `/health/live` & `/health/ready`, masked RTSP credentials, secret validation, non-root Docker, `docker compose up --build`, and `pytest` suite.
 
-### Out-of-Scope / Non-Goals (v2 Roadmap)
-- **Custom Model Training / Fine-Tuning:** Complex behaviors (e.g., dropped food, bare-hand food contact) require custom labeled datasets. Every `Confirm` / `Dismiss` in v1 builds a labeled snapshot dataset for v2 fine-tuning.
-- **Conversational AI Agent:** Direct 1-click Inbox actions + deterministic notifications are faster, cheaper, and 100% deterministic compared to a chat agent.
-- **Face Recognition / Biometric Employee ID:** Excluded due to overhead CCTV angles, hairnets/masks occluding faces, and workplace privacy concerns. Handled in v1 via `kitchen + exact timestamp + optional QA/manager note`.
-- **Kubernetes Manifests:** Deferred beyond v1; single-command Docker Compose + CI is prioritized for reliability and pilot portability.
-
----
-
-## 6. Success Metrics & Real-Restaurant Pilot Plan
-
-- **Audit Time Reduction:** Shift hygiene review reduced from ~45–60 min of manual scrubbing to **< 5 min** of Inbox triage.
-- **Alert Deduplication:** Redis cooldown ensures **at most 1 incident** per rule/kitchen per cooldown window (no alert fatigue).
-- **Pilot Rollout (Shadow Mode):** First 48 hours at a pilot restaurant run in **Shadow Mode** (logging `pending_review` violations without live manager alerts) to calibrate confidence thresholds and cooldowns with the QA reviewer before enabling live escalation.
+### Out-of-Scope / Future Work (`v2`)
+- **Custom Model Fine-Tuning & Multi-Class PPE:** Train custom weights for gloves, transparent gloves, hairnets, and aprons.
+- **Per-Person Tracking (`ByteTrack` / `DeepSORT`):** Upgrade from per-camera Redis cooldowns to per-person track deduplication.
+- **Cloud Object Storage:** Migrate local `storage/` and `uploads/` volumes to S3 / MinIO with pre-signed URLs.
+- **Observability & CI/CD:** Prometheus/Grafana metrics and GitHub Actions CI pipelines.
 
 ---
 
-## 7. Living Document / Iteration Log
+## 6. Living Document / Iteration Log
 
 | Version | Date | Milestone | Summary of Changes |
 | :--- | :--- | :--- | :--- |
-| `v1.0` | 2026-12-27 | Phase 0 Discovery | Initial PRD capturing Kitchen Hygiene QA problem, personas, 5 core flows, v1 scope/non-goals, and Shadow Mode pilot plan. |
-| `v1.1` | 2026-12-27 | Phase 1 AI Spike | Locked `KhawlaQuraan/hairnet-gloves-yolov8-v5` (`Bare Hand` → `no_gloves`, `Bare Hair` → `no_hairnet`), `conf >= 0.45`, `~601 ms` CPU latency; dropped `no_mask` to v2. |
+| `v1.0` | 2026-12-27 | Phase 0 Discovery | Initial PRD capturing Kitchen Hygiene QA problem and core flows. |
+| `v1.1` | 2026-12-28 | Phase 1 AI Spike | Benchmarked 4 local models (`AI_FEASIBILITY_SPIKE.md`) and selected `YOLOv8s-Worldv2` behind `gRPC`. |
+| `v1.2` | 2026-12-30 | Live v1 Shipped | Synced PRD with 2-role Multi-Tenant SaaS, per-camera Telegram alerts, optional Gemini Vision, Pause/Resume, and soft-delete Dashboard analytics. |
