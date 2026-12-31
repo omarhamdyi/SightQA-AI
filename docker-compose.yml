@@ -77,13 +77,13 @@ services:
     container_name: sightqa-api
     environment:
       ENV: ${ENV:-development}
-      DATABASE_URL: postgresql+psycopg://sightqa:sightqa@postgres:5432/sightqa
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-sightqa}:${POSTGRES_PASSWORD:-sightqa}@postgres:5432/${POSTGRES_DB:-sightqa}
       REDIS_URL: redis://redis:6379/0
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
       INFERENCE_GRPC_TARGET: inference-grpc:50051
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-change-me-in-production-sightqa-secret-key}
-      SUPER_ADMIN_EMAIL: ${SUPER_ADMIN_EMAIL:-owner@sightqa.ai}
-      SUPER_ADMIN_PASSWORD: ${SUPER_ADMIN_PASSWORD:-SightQA-Owner-2026!}
+      SUPER_ADMIN_EMAIL: ${SUPER_ADMIN_EMAIL:-}
+      SUPER_ADMIN_PASSWORD: ${SUPER_ADMIN_PASSWORD:-}
       MEDIAMTX_RTSP_BASE: rtsp://mediamtx:8554
       ENABLE_STREAM_SIMULATOR: ${ENABLE_STREAM_SIMULATOR:-true}
       LOG_LEVEL: INFO
@@ -108,7 +108,7 @@ services:
     container_name: sightqa-worker
     command: ["python", "-m", "sightqa.worker.vision_worker"]
     environment:
-      DATABASE_URL: postgresql+psycopg://sightqa:sightqa@postgres:5432/sightqa
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-sightqa}:${POSTGRES_PASSWORD:-sightqa}@postgres:5432/${POSTGRES_DB:-sightqa}
       REDIS_URL: redis://redis:6379/0
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
       INFERENCE_GRPC_TARGET: inference-grpc:50051
